@@ -1,27 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { GameShell } from '@/components/GameShell';
+import { fx } from '@/three/fxBus';
 import { BetInput, Label, useBetAmount } from '@/components/ui/BetInput';
 import { Button } from '@/components/ui/Button';
 import { Segmented } from '@/components/ui/Segmented';
 import { api } from '@/lib/api';
 import { useStore, requireLogin } from '@/lib/store';
-import { ORIGINALS } from '@/lib/games';
 import { cn } from '@/lib/utils';
 import { sfx } from '@/lib/sound';
 import { showBigWin } from '@/components/BigWin';
 
-const meta = ORIGINALS.find((g) => g.id === 'plinko')!;
 type Risk = 'low' | 'medium' | 'high';
 type Tables = Record<string, Record<Risk, { multipliers: number[] }>>;
-type Ball = { id: number; path: number[]; start: number; seg: number; jitter: number[]; done: boolean; slot: number; payout: number; mult: number; amount: number };
+type Ball = { id: number; path: number[]; start: number; seg: number; jitter: number[]; done: boolean; slot: number; payout: number; mult: number; amount: number; trail: [number, number][] };
 
 const SEG_MS = 105;
 
 function bucketColor(i: number, n: number) {
   const d = Math.abs(i - n / 2) / (n / 2);
-  const hue = 50 - d * 55; // yellow -> red/pink
-  return `hsl(${hue < 0 ? 340 + hue : hue} 95% ${55 - d * 5}%)`;
+  if (d > 0.85) return '#ff4d2d';
+  if (d > 0.6) return '#ff8a3d';
+  if (d > 0.35) return '#e6c27a';
+  if (d > 0.15) return '#ece8df';
+  return '#3a3a44';
 }
 
 export default function Plinko() {
@@ -76,12 +78,12 @@ export default function Plinko() {
           const f = pegFlash.current.get(`${r}:${j}`);
           const k = f ? Math.max(0, 1 - (now - f) / 350) : 0;
           if (k > 0) {
-            g.fillStyle = `rgba(255,43,214,${0.35 * k})`;
+            g.fillStyle = `rgba(212,255,58,${0.3 * k})`;
             g.beginPath();
             g.arc(x, y, pr * (2 + 2 * k), 0, Math.PI * 2);
             g.fill();
           }
-          g.fillStyle = k > 0 ? '#fff' : 'rgba(255,255,255,.75)';
+          g.fillStyle = k > 0 ? '#d4ff3a' : 'rgba(236,232,223,.6)';
           g.beginPath();
           g.arc(x, y, pr, 0, Math.PI * 2);
           g.fill();
@@ -105,9 +107,12 @@ export default function Plinko() {
           setInFlight((n) => n - 1);
           const u = useStore.getState().user;
           if (u) setBalance(u.balance + b.payout);
-          if (b.mult >= 10) showBigWin(b.payout, b.mult);
-          else if (b.mult >= 1) sfx.coin();
-          else sfx.tick();
+          if (b.mult >= 10) showBigWin(b.payout, b.mult, 'Plinko');
+          else if (b.mult >= 1) {
+            sfx.coin();
+            const rect = canvas.current?.getBoundingClientRect();
+            if (rect) fx.coins(rect.left + cx + (b.slot - rows / 2) * spacing, rect.top + bucketY, Math.min(30, Math.round(4 + b.mult * 3)), 0.8);
+          } else sfx.tick();
           continue;
         }
         if (seg > b.seg) {
@@ -125,12 +130,21 @@ export default function Plinko() {
         const y1 = topPad + seg * spacing - contact;
         const x = x0 + (x1 - x0) * t + Math.sin(t * Math.PI) * (b.jitter[seg] ?? 0) * spacing * 0.08;
         const y = y0 + (y1 - y0) * (t * t) - (seg > 0 ? Math.sin(t * Math.PI) * spacing * 0.35 : 0);
+        b.trail.push([x, y]);
+        if (b.trail.length > 14) b.trail.shift();
+        for (let k = 0; k < b.trail.length; k++) {
+          const [tx, ty] = b.trail[k];
+          g.fillStyle = `rgba(212,255,58,${(k / b.trail.length) * 0.35})`;
+          g.beginPath();
+          g.arc(tx, ty, br * (0.3 + (k / b.trail.length) * 0.6), 0, Math.PI * 2);
+          g.fill();
+        }
         const grad = g.createRadialGradient(x - br * 0.3, y - br * 0.3, 1, x, y, br);
-        grad.addColorStop(0, '#fff');
-        grad.addColorStop(0.4, '#ff8be8');
-        grad.addColorStop(1, '#ff2bd6');
-        g.shadowColor = '#ff2bd6';
-        g.shadowBlur = 16;
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.45, '#e8ff9a');
+        grad.addColorStop(1, '#d4ff3a');
+        g.shadowColor = '#d4ff3a';
+        g.shadowBlur = 18;
         g.fillStyle = grad;
         g.beginPath();
         g.arc(x, y, br, 0, Math.PI * 2);
@@ -161,7 +175,7 @@ export default function Plinko() {
     try {
       const r = await api('/games/plinko', { body: { amount, rows, risk } });
       setBalance(useStore.getState().user!.balance - amount);
-      balls.current.push({ id: r.betId, path: r.path, start: performance.now(), seg: -1, jitter: r.path.map(() => Math.random() * 2 - 1), done: false, slot: r.slot, payout: r.payout, mult: r.multiplier, amount });
+      balls.current.push({ id: r.betId, path: r.path, start: performance.now(), seg: -1, jitter: r.path.map(() => Math.random() * 2 - 1), done: false, slot: r.slot, payout: r.payout, mult: r.multiplier, amount, trail: [] });
       if (!raf.current) raf.current = requestAnimationFrame(draw);
     } catch {
       setInFlight((n) => n - 1);
@@ -176,26 +190,20 @@ export default function Plinko() {
   return (
     <GameShell
       id="plinko"
-      title="Plinko"
-      emoji={meta.emoji}
-      from={meta.from}
-      to={meta.to}
       info={<p>Drop a ball through the peg pyramid. At each peg it bounces left or right (50/50). The bucket it lands in sets your multiplier — edges pay the most. Drop as many balls as you want at once.</p>}
       controls={
         <>
           <BetInput value={amount} onChange={setAmount} />
           <div>
-            <Label>Risk</Label>
+            <Label index="02">Risk</Label>
             <Segmented value={risk} onChange={setRisk} disabled={inFlight > 0} options={(['low', 'medium', 'high'] as Risk[]).map((r) => ({ value: r, label: r }))} />
           </div>
           <div>
-            <Label>Rows</Label>
+            <Label index="03">Rows</Label>
             <Segmented value={rows} onChange={setRows} disabled={inFlight > 0} options={[8, 12, 16].map((r) => ({ value: r, label: r }))} />
           </div>
-          <Button size="xl" className="w-full" onClick={drop}>
-            Drop ball {inFlight > 0 && <span className="rounded-md bg-black/30 px-1.5 text-sm">{inFlight}</span>}
-          </Button>
-          <p className="text-center text-xs text-white/40">Spam it. Multiple balls can fall at once.</p>
+          <Button size="xl" className="w-full" onClick={drop} data-cursor="DROP" label={inFlight > 0 ? `Drop · ${inFlight} live` : 'Drop ball'} />
+          <p className="label text-center text-paper/35">Spam it — balls fall in parallel</p>
         </>
       }
     >
@@ -203,7 +211,7 @@ export default function Plinko() {
         <div className="absolute right-4 top-4 z-10 flex flex-col gap-1">
           <AnimatePresence initial={false}>
             {history.map((h) => (
-              <motion.span layout key={h.id} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className={cn('rounded-lg px-2 py-1 text-center font-mono text-xs font-bold', h.mult >= 1 ? 'bg-win/20 text-win' : 'bg-white/5 text-white/50')}>
+              <motion.span layout key={h.id} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className={cn('num px-2 py-1 text-center text-[11px] font-semibold', h.mult >= 1 ? 'bg-acid text-ink-0' : 'border border-paper/12 text-paper/45')}>
                 {h.mult}×
               </motion.span>
             ))}
@@ -219,7 +227,7 @@ export default function Plinko() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: hit ? 8 : 0, scale: hit ? 1.12 : 1 }}
                 transition={{ type: 'spring', stiffness: 600, damping: 15, delay: hit ? 0 : i * 0.015 }}
-                className="absolute grid place-items-center rounded-md font-mono font-black text-ink-950"
+                className="num absolute grid place-items-center rounded-[2px] font-bold text-ink-0"
                 style={{
                   left: cx + (i - rows / 2) * spacing - bw / 2,
                   top: bucketY,
@@ -227,7 +235,8 @@ export default function Plinko() {
                   height: Math.max(22, spacing * 0.8),
                   fontSize: Math.max(8, Math.min(13, spacing * 0.3)),
                   background: bucketColor(i, rows),
-                  boxShadow: hit ? `0 0 24px ${bucketColor(i, rows)}` : `0 4px 0 #0006`,
+                  color: bucketColor(i, rows) === '#3a3a44' ? '#ece8df' : '#08080a',
+                  boxShadow: hit ? `0 0 26px ${bucketColor(i, rows)}` : `0 4px 0 #0008`,
                 }}
               >
                 {m >= 100 ? Math.round(m) : m}

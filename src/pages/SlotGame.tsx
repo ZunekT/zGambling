@@ -1,53 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, BookOpen, Repeat, Zap, Square } from 'lucide-react';
 import NumberFlow from '@number-flow/react';
 import { api } from '@/lib/api';
 import { useStore, requireLogin } from '@/lib/store';
-import { type SlotConfig, type SlotSymbol, modeLabel } from '@/lib/slots';
-import { Reel } from '@/components/slots/Reel';
+import { type SlotConfig, type SlotSymbol, modeLabel, useSlots } from '@/lib/slots';
+import { CylinderReel, rowGeometry, windowHeight } from '@/components/slots/CylinderReel';
 import { ClusterGrid, type Cell } from '@/components/slots/ClusterGrid';
-import { SymbolView } from '@/components/slots/SymbolView';
-import { Button } from '@/components/ui/Button';
-import { BetInput, useBetAmount } from '@/components/ui/BetInput';
+import { SymbolView, Minted } from '@/components/slots/SymbolView';
 import { Modal } from '@/components/ui/Modal';
-import { Segmented } from '@/components/ui/Segmented';
+import { Icon } from '@/components/ui/Icons';
+import { CoinIcon } from '@/components/ui/Coins';
 import { PageLoader } from '@/components/layout/AppLayout';
 import { showBigWin } from '@/components/BigWin';
-import { LiveFeed } from '@/components/LiveFeed';
+import { LiveTable } from '@/components/LiveTable';
 import { cn, fmt, sleep } from '@/lib/utils';
+import { clean, shade, symbolColor } from '@/lib/symbols';
 import { sfx } from '@/lib/sound';
-import { burst } from '@/lib/fx';
-import LightRays from '@/components/reactbits/LightRays/LightRays';
-import GradientText from '@/components/reactbits/GradientText/GradientText';
+import { fx } from '@/three/fxBus';
+import { useScene } from '@/three/state';
 
 type Win = { sym: string; count: number; line?: number; ways?: number; win: number; pos: [number, number][]; scatter?: boolean };
 type Step = { grid: string[][]; wins: Win[]; win: number };
-type Spin = {
-  steps: Step[];
-  win: number;
-  mult?: number;
-  scatters: number;
-  mults?: { pos: [number, number]; value: number }[];
-  multSum?: number;
-  retrigger?: number;
-};
-type SpinResult = {
-  multiplier: number;
-  scale: number;
-  base: Spin;
-  freeSpins: Spin[] | null;
-  freeSpinsAwarded: number;
-  capped: boolean;
-  payout: number;
-  amount: number;
-  balance: number;
-};
+type Spin = { steps: Step[]; win: number; mult?: number; scatters: number; mults?: { pos: [number, number]; value: number }[]; multSum?: number; retrigger?: number };
+type SpinResult = { multiplier: number; scale: number; base: Spin; freeSpins: Spin[] | null; freeSpinsAwarded: number; capped: boolean; payout: number; amount: number; balance: number };
+
+const LEVELS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 
 function useElementWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
-  const [w, setW] = useState(800);
+  const [w, setW] = useState(900);
   useEffect(() => {
     if (!ref.current) return;
     const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
@@ -63,36 +45,40 @@ const toColumns = (grid: string[][]): Cell[][] => grid.map((col) => col.map((id)
 export default function SlotGame() {
   const { id } = useParams();
   const [cfg, setCfg] = useState<SlotConfig | null>(null);
+  const all = useSlots();
   useEffect(() => {
-    setCfg(null);
     api<SlotConfig>(`/slots/${id}`).then(setCfg).catch(() => {});
   }, [id]);
   if (!cfg) return <PageLoader />;
-  return <Machine key={cfg.id} cfg={cfg} />;
+  const idx = all?.findIndex((s) => s.id === cfg.id) ?? 0;
+  return <Machine key={cfg.id} cfg={cfg} index={idx} />;
 }
 
-function Machine({ cfg }: { cfg: SlotConfig }) {
+function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
   const user = useStore((s) => s.user);
   const setBalance = useStore((s) => s.setBalance);
-  const [amount, setAmount] = useBetAmount(`slot`, 1);
+  const [level, setLevel] = useState(() => Number(localStorage.getItem('zg_slot_level') ?? 3));
+  const amount = LEVELS[Math.min(LEVELS.length - 1, Math.max(0, level))];
+  useEffect(() => localStorage.setItem('zg_slot_level', String(level)), [level]);
+
   const byId = useMemo(() => Object.fromEntries(cfg.symbols.map((s) => [s.id, s])) as Record<string, SlotSymbol>, [cfg]);
   const pool = useMemo(() => cfg.symbols.filter((s) => !s.mult), [cfg]);
+  const cluster = cfg.mode === 'cluster';
+  const t = cfg.theme;
   const randomGrid = useCallback(
-    () => Array.from({ length: cfg.reels }, () => Array.from({ length: cfg.rows }, () => pool[Math.floor(Math.random() * (pool.length - 2))].id)),
+    () => Array.from({ length: cfg.reels }, () => Array.from({ length: cfg.rows }, () => pool[Math.floor(Math.random() * Math.max(1, pool.length - 2))].id)),
     [cfg, pool]
   );
-  const cluster = cfg.mode === 'cluster';
-  const theme = cfg.theme;
 
   const [grid, setGrid] = useState<string[][]>(randomGrid);
   const [columns, setColumns] = useState<Cell[][]>(() => toColumns(grid));
   const [exitMode, setExitMode] = useState<'pop' | 'fall'>('fall');
   const [spinId, setSpinId] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [wins, setWins] = useState<Win[]>([]);
+  const [focus, setFocus] = useState<number>(-1);
   const [highlight, setHighlight] = useState<Win[] | null>(null);
-  const [lineWins, setLineWins] = useState<number[]>([]);
   const [shownWin, setShownWin] = useState(0);
-  const [lastWin, setLastWin] = useState(0);
   const [banner, setBanner] = useState<null | { title: string; sub?: string }>(null);
   const [fs, setFs] = useState<null | { left: number; total: number; win: number; mult?: number }>(null);
   const [multBadges, setMultBadges] = useState<{ pos: [number, number]; value: number }[]>([]);
@@ -100,20 +86,60 @@ function Machine({ cfg }: { cfg: SlotConfig }) {
   const [autoLeft, setAutoLeft] = useState(0);
   const [autoCount, setAutoCount] = useState(10);
   const [payOpen, setPayOpen] = useState(false);
+  const [msg, setMsg] = useState<React.ReactNode>(null);
   const stopAuto = useRef(false);
 
   const [wrapRef, width] = useElementWidth<HTMLDivElement>();
-  const cellH = Math.floor(Math.min(cluster ? 92 : 124, (width - 32) / cfg.reels));
+  const markers = cfg.mode === 'lines' && cfg.reels === 5;
+  const cellH = Math.floor(Math.min(cluster ? 96 : 140, (width - (markers ? 84 : 24)) / cfg.reels));
   const speed = turbo ? 0.45 : 1;
-
+  const geom = useMemo(() => (cluster ? null : rowGeometry(cfg.rows, cellH)), [cluster, cfg.rows, cellH]);
   useEffect(() => localStorage.setItem('zg_turbo', turbo ? '1' : '0'), [turbo]);
 
-  const highlightSet = useMemo(() => (highlight ? new Set(highlight.flatMap((w) => w.pos.map(([r, c]) => `${r}:${c}`))) : null), [highlight]);
+  // cycle through individual wins when idle (like a real cabinet)
+  useEffect(() => {
+    if (busy || wins.length === 0) return;
+    let i = -1;
+    setFocus(-1);
+    const tick = () => {
+      i = i + 1 >= wins.length ? -1 : i + 1;
+      setFocus(i);
+    };
+    const iv = setInterval(tick, i === -1 ? 1400 : 1000);
+    return () => clearInterval(iv);
+  }, [busy, wins]);
 
-  /** Animate one (base or free) spin; returns the coin amount it paid. */
+  useEffect(() => {
+    if (busy || !wins.length) return;
+    if (focus === -1) setHighlight(wins);
+    else setHighlight([wins[focus]]);
+  }, [focus, wins, busy]);
+
+  const shown = highlight;
+  const highlightSet = useMemo(() => (shown ? new Set(shown.flatMap((w) => w.pos.map(([r, c]) => `${r}:${c}`))) : null), [shown]);
+  const activeLines = useMemo(() => new Set((shown ?? []).filter((w) => w.line !== undefined).map((w) => w.line!)), [shown]);
+
+  const winMessage = (w: Win, scale: number, bet: number) => (
+    <span className="flex items-center gap-2">
+      {w.line !== undefined ? `Line ${w.line + 1}` : w.scatter ? 'Scatter' : w.ways ? `${w.ways} ways` : 'Cluster'} ·
+      <span className="inline-flex h-5 w-5 items-center justify-center"><Minted text={clean(byId[w.sym]?.e) || byId[w.sym]?.t || '?'} color={symbolColor(cfg, byId[w.sym])} size={16} font={byId[w.sym]?.t ? 'serif' : 'glyph'} /></span>
+      × {w.count} · pays <span className="text-acid">{fmt(w.win * scale * bet)}</span>
+    </span>
+  );
+  const lastScale = useRef(1);
+  const lastBet = useRef(amount);
+  useEffect(() => {
+    if (busy) return;
+    if (!wins.length) return;
+    if (focus === -1) setMsg(<span>{wins.length} win{wins.length > 1 ? 's' : ''} · total <span className="text-acid">{fmt(shownWin)}</span></span>);
+    else setMsg(winMessage(wins[focus], lastScale.current, lastBet.current));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, wins, busy]);
+
+  /** Animate one base/free spin, returns paid coins. */
   const playSpin = async (spin: Spin, bet: number, scale: number, inFs: boolean) => {
     setHighlight(null);
-    setLineWins([]);
+    setWins([]);
     setMultBadges([]);
     const fsMult = inFs ? spin.mult ?? 1 : 1;
     let paid = 0;
@@ -122,33 +148,33 @@ function Machine({ cfg }: { cfg: SlotConfig }) {
       sfx.whoosh();
       setGrid(step.grid);
       setSpinId((s) => s + 1);
-      const total = (0.55 + (cfg.reels - 1) * 0.17) * speed + 0.05;
-      await sleep(total * 1000);
+      const dur = 0.62 * speed + (cfg.reels - 1) * 0.16 * speed + 0.2;
+      await sleep(dur * 1000);
       if (step.wins.length) {
         setHighlight(step.wins);
-        setLineWins([...new Set(step.wins.filter((w) => w.line !== undefined).map((w) => w.line!))]);
         paid = step.win * scale * bet * fsMult;
         sfx.win();
+        fx.coins(innerWidth / 2, innerHeight * 0.45, Math.min(40, 8 + step.wins.length * 4), 0.8);
+        setMsg(<span>Win <span className="text-acid">{fmt(paid)}</span>{fsMult > 1 ? ` · ×${fsMult} free-spin multiplier` : ''}</span>);
         await sleep(1100 * speed);
       }
       return paid;
     }
-    // cluster / tumble
     for (let i = 0; i < spin.steps.length; i++) {
       const step = spin.steps[i];
       if (i === 0) {
         setExitMode('fall');
         sfx.whoosh();
         setColumns(toColumns(step.grid));
-        await sleep(650 * speed);
+        await sleep(700 * speed);
       }
       if (!step.wins.length) break;
       setHighlight(step.wins);
       sfx.win();
       paid += step.win * scale * bet;
       setShownWin((w) => w + step.win * scale * bet);
+      setMsg(<span>Tumble {i + 1} · pays <span className="text-acid">{fmt(step.win * scale * bet)}</span></span>);
       await sleep(850 * speed);
-      // tumble: remove winners, new symbols drop
       const next = spin.steps[i + 1];
       if (!next) break;
       const remove = new Set(step.wins.flatMap((w) => w.pos.map(([r, c]) => `${r}:${c}`)));
@@ -162,15 +188,16 @@ function Machine({ cfg }: { cfg: SlotConfig }) {
           return [...fresh, ...kept];
         })
       );
-      await sleep(600 * speed);
+      await sleep(620 * speed);
     }
     if (spin.mults?.length) {
       setMultBadges(spin.mults);
       sfx.gem();
       await sleep(700 * speed);
       if (paid > 0 && spin.multSum) {
-        setBanner({ title: `×${spin.multSum}`, sub: 'Multiplier applied!' });
+        setBanner({ title: `×${spin.multSum}`, sub: 'Multipliers combined' });
         sfx.bigWin();
+        useScene.getState().flash('#f0abfc');
         await sleep(1100 * speed);
         setBanner(null);
         const extra = paid * (spin.multSum - 1);
@@ -185,23 +212,30 @@ function Machine({ cfg }: { cfg: SlotConfig }) {
     if (!requireLogin()) return false;
     if ((user?.balance ?? 0) < amount) {
       sfx.lose();
+      setMsg(<span className="text-ember">Not enough coins for this stake</span>);
       return false;
     }
     setBusy(true);
     setShownWin(0);
+    setWins([]);
+    setMsg(<span>Good luck<motion.span animate={{ opacity: [0, 1, 0] }} transition={{ repeat: Infinity, duration: 1 }}>…</motion.span></span>);
     sfx.bet();
     try {
-      const bal = useStore.getState().user!.balance;
-      setBalance(bal - amount);
+      setBalance(useStore.getState().user!.balance - amount);
       const r = await api<SpinResult>(`/slots/${cfg.id}/spin`, { body: { amount } });
+      lastScale.current = r.scale;
+      lastBet.current = r.amount;
       let won = await playSpin(r.base, r.amount, r.scale, false);
       if (!cluster) setShownWin(won);
+      let finalWins = r.base.steps[r.base.steps.length - 1]?.wins.length ? r.base.steps.flatMap((s) => s.wins) : [];
       if (r.freeSpins?.length) {
         await sleep(400 * speed);
-        setBanner({ title: `${cfg.fs?.spins} FREE SPINS`, sub: cfg.fs?.mult ? `All wins ×${cfg.fs.mult}` : 'Multipliers stack up!' });
+        setBanner({ title: `${cfg.fs?.spins} free spins`, sub: cfg.fs?.mult ? `Every win ×${cfg.fs.mult}` : 'Multipliers stack up' });
         sfx.bigWin();
-        burst(0.5, 0.4, 1.4);
-        await sleep(1800);
+        useScene.getState().flash(t.glow);
+        useScene.getState().warp();
+        fx.coins(innerWidth / 2, innerHeight / 2, 50, 1.2);
+        await sleep(1900);
         setBanner(null);
         let left = r.freeSpins.length;
         let fsWin = 0;
@@ -209,32 +243,35 @@ function Machine({ cfg }: { cfg: SlotConfig }) {
         for (const s of r.freeSpins) {
           left -= 1;
           setFs((f) => f && { ...f, left });
+          setMsg(<span>Free spin {r.freeSpinsAwarded - left} of {r.freeSpinsAwarded}{cfg.fs?.mult ? ` · ×${cfg.fs.mult}` : ''}</span>);
           const w = await playSpin(s, r.amount, r.scale, true);
           fsWin += w;
           won += w;
           if (!cluster) setShownWin((x) => x + w);
           setFs((f) => f && { ...f, win: fsWin });
           if (s.retrigger) {
-            setBanner({ title: `+${s.retrigger} SPINS`, sub: 'Retrigger!' });
+            setBanner({ title: `+${s.retrigger} spins`, sub: 'Retriggered' });
             sfx.bigWin();
             await sleep(1200 * speed);
             setBanner(null);
           }
+          finalWins = s.steps.flatMap((x) => x.wins);
           await sleep(250 * speed);
         }
-        setBanner({ title: 'FEATURE WIN', sub: `${fmt(r.payout)} coins` });
+        setBanner({ title: 'Feature over', sub: `${fmt(r.payout)} coins` });
         await sleep(1600);
         setBanner(null);
         setFs(null);
       }
       setShownWin(r.payout);
-      setLastWin(r.payout);
       setBalance(r.balance);
-      if (r.multiplier >= 10) showBigWin(r.payout, r.multiplier);
-      else if (r.payout > r.amount) burst(0.5, 0.55, 0.6);
+      if (!cluster) setWins(finalWins);
+      if (r.multiplier >= 10) showBigWin(r.payout, r.multiplier, cfg.name);
+      if (!finalWins.length || cluster) setMsg(r.payout > 0 ? <span>Paid <span className="text-acid">{fmt(r.payout)}</span></span> : <span className="text-paper/40">No win · Space to spin again</span>);
       return true;
     } catch {
       useStore.getState().refresh();
+      setMsg(null);
       return false;
     } finally {
       setBusy(false);
@@ -247,7 +284,7 @@ function Machine({ cfg }: { cfg: SlotConfig }) {
       setAutoLeft(i);
       const ok = await spinOnce();
       if (!ok || stopAuto.current) break;
-      await sleep(250 * speed);
+      await sleep(300 * speed);
     }
     setAutoLeft(0);
   };
@@ -263,358 +300,332 @@ function Machine({ cfg }: { cfg: SlotConfig }) {
     return () => window.removeEventListener('keydown', k);
   });
 
-  // ---------- geometry for overlays ----------
-  const pad = 12;
   const boardW = cellH * cfg.reels;
-  const boardH = cellH * cfg.rows;
-  const linePath = (li: number) =>
-    cfg.lines![li].map((row, reel) => `${reel * cellH + cellH / 2},${row * cellH + cellH / 2}`).join(' ');
+  const boardH = cluster ? cellH * cfg.rows : windowHeight(cfg.rows, cellH);
+  const rowY = (r: number) => (geom ? boardH / 2 + geom[r].y : r * cellH + cellH / 2);
+  const rowH = (r: number) => (geom ? geom[r].h : cellH);
+  const linePath = (li: number) => cfg.lines![li].map((row, reel) => `${reel * cellH + cellH / 2},${rowY(row)}`).join(' ');
+  const markerRows = (side: 0 | 1) => {
+    const out: number[][] = Array.from({ length: cfg.rows }, () => []);
+    cfg.lines?.forEach((l, i) => out[side === 0 ? l[0] : l[l.length - 1]].push(i));
+    return out;
+  };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link to="/slots" className="grid h-10 w-10 place-items-center rounded-xl bg-white/5 ring-1 ring-white/10 hover:bg-white/10">
-          <ArrowLeft size={18} />
-        </Link>
-        <div className="flex-1">
-          <GradientText className="font-display text-3xl font-black md:text-4xl" colors={[theme.from, theme.accent, theme.glow, theme.from]} animationSpeed={5}>
-            {cfg.name}
-          </GradientText>
-          <div className="mt-0.5 flex flex-wrap gap-2 text-xs text-white/50">
-            <span>{modeLabel(cfg)}</span>·<span className="capitalize">{cfg.volatility} volatility</span>·<span>RTP {cfg.rtp}%</span>·<span>Max {cfg.maxWin}×</span>
-          </div>
+    <div className="mx-auto max-w-[1500px] px-3 pt-4 md:px-8">
+      <svg width="0" height="0" className="absolute">
+        <filter id="zg-vblur" x="0" y="-10%" width="100%" height="120%">
+          <feGaussianBlur stdDeviation="0 7" />
+        </filter>
+      </svg>
+
+      {/* breadcrumb */}
+      <div className="label mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-paper/10 pb-3 text-paper/45">
+        <div className="flex items-center gap-3">
+          <Link to="/slots" className="group flex items-center gap-2 text-paper/70 hover:text-acid">
+            <Icon.arrow size={14} className="rotate-180 transition-transform group-hover:-translate-x-1" /> Slots
+          </Link>
+          <span>/</span>
+          <span>S—{String(index + 1).padStart(2, '0')}</span>
         </div>
-        <Button variant="ghost" size="sm" onClick={() => setPayOpen(true)}>
-          <BookOpen size={16} /> Paytable
-        </Button>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <span>{modeLabel(cfg)}</span>
+          <span>{cfg.volatility} volatility</span>
+          <span>RTP {cfg.rtp}%</span>
+          <span>Max {cfg.maxWin}×</span>
+          <button onClick={() => setPayOpen(true)} className="flex items-center gap-1.5 text-paper/80 hover:text-acid">
+            <Icon.info size={14} /> Paytable
+          </button>
+        </div>
       </div>
 
+      {/* cabinet */}
       <div
-        className="relative overflow-hidden rounded-[2rem] p-3 ring-1 ring-white/10 md:p-6"
-        style={{ background: `radial-gradient(ellipse at 50% -10%, ${theme.from}55, transparent 60%), radial-gradient(ellipse at 50% 120%, ${theme.to}aa, transparent 60%), #07050f` }}
+        className="relative overflow-hidden rounded-[6px] border border-paper/15"
+        style={{ background: `linear-gradient(180deg, ${shade(t.to, 0.55)} 0%, #0e0e11 38%, #0b0b0d 100%)` }}
       >
-        <div className="pointer-events-none absolute inset-0 opacity-70">
-          <LightRays raysOrigin="top-center" raysColor={theme.glow} raysSpeed={0.8} lightSpread={1.2} rayLength={1.6} intensity={0.9} maxDevicePixelRatio={1} />
+        <div className="stripes pointer-events-none absolute inset-0 opacity-50" />
+        {/* LED strip */}
+        <div className="relative flex h-1.5 overflow-hidden">
+          {Array.from({ length: 48 }).map((_, i) => (
+            <motion.span
+              key={i}
+              className="flex-1 border-r border-black/40"
+              style={{ background: t.accent }}
+              animate={{ opacity: [0.15, 1, 0.15] }}
+              transition={{ duration: fs ? 0.5 : busy ? 0.8 : 2.4, repeat: Infinity, delay: (i % 8) * (fs ? 0.06 : 0.12) }}
+            />
+          ))}
         </div>
-        <FloatingDecor symbols={cfg.symbols.filter((s) => s.e).map((s) => s.e!)} />
+        <div className="relative flex flex-wrap items-end justify-between gap-4 px-4 pb-3 pt-4 md:px-7">
+          <div className="flex flex-wrap items-baseline gap-x-5">
+            <h1 className="display text-[clamp(2.6rem,5vw,4.4rem)]" style={{ textShadow: `0 0 40px ${t.glow}55` }}>{cfg.name}</h1>
+            <div className="serif text-xl text-paper/55">{cfg.tagline}</div>
+          </div>
+          <AnimatePresence>
+            {fs && (
+              <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} className="rounded-[3px] px-4 py-2 text-ink-0" style={{ background: t.accent }}>
+                <div className="label opacity-60">Free spins</div>
+                <div className="display text-4xl">{fs.total - fs.left}/{fs.total}</div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
 
-        {/* machine */}
-        <div ref={wrapRef} className="relative mx-auto w-full max-w-[760px]">
-          <motion.div
-            initial={{ rotateX: 30, opacity: 0, y: 40 }}
-            animate={{ rotateX: 0, opacity: 1, y: 0 }}
-            transition={{ type: 'spring', stiffness: 90, damping: 15 }}
-            style={{ transformPerspective: 1400 }}
-            className="relative mx-auto"
-          >
-            {/* cabinet frame */}
+        <div ref={wrapRef} className="relative mx-auto w-full max-w-[860px] px-2 pb-4 md:px-4">
+          <div className="relative mx-auto flex justify-center" style={{ width: boardW + (markers ? 84 : 0) }}>
+            {markers && <LineMarkers rows={markerRows(0)} rowY={rowY} active={activeLines} accent={t.accent} side="l" />}
+            {/* reel window */}
             <div
-              className="relative mx-auto rounded-[28px] p-[3px]"
+              className="relative overflow-hidden rounded-[4px]"
               style={{
-                width: boardW + pad * 2 + 6,
-                background: `linear-gradient(135deg, ${theme.accent}, ${theme.from} 30%, ${theme.to} 70%, ${theme.accent})`,
-                boxShadow: `0 0 60px -10px ${theme.glow}, 0 30px 80px -20px #000`,
+                width: boardW,
+                height: boardH,
+                background: '#060607',
+                boxShadow: `0 0 0 1px ${shade(t.accent, 0.5)}66, 0 0 0 6px #0b0b0d, 0 0 0 7px rgba(236,232,223,.12), inset 0 0 60px rgba(0,0,0,.8), 0 30px 80px -20px #000`,
               }}
             >
-              <MarqueeLights color={theme.accent} />
-              <div className="relative rounded-[25px] bg-ink-950/90" style={{ padding: pad }}>
-                <div
-                  className="relative overflow-hidden rounded-2xl"
-                  style={{ width: boardW, height: boardH, background: `linear-gradient(180deg, ${theme.to}55, #0a0717 40%, #0a0717 60%, ${theme.to}55)` }}
-                >
-                  {/* reel separators */}
-                  {Array.from({ length: cfg.reels - 1 }).map((_, i) => (
-                    <div key={i} className="absolute top-0 h-full w-px bg-white/10" style={{ left: (i + 1) * cellH }} />
+              {!cluster ? (
+                <div className="flex">
+                  {grid.map((col, r) => (
+                    <div key={r} style={{ width: cellH }} className={cn(r > 0 && 'border-l border-black/60')}>
+                      <CylinderReel cells={col} spinId={spinId} reel={r} delay={r * 0.16 * speed} duration={0.62 * speed} cellH={cellH} cfg={cfg} byId={byId} pool={pool} />
+                    </div>
                   ))}
-                  {!cluster ? (
-                    <div className="flex">
-                      {grid.map((col, r) => (
-                        <div key={r} style={{ width: cellH }}>
-                          <Reel cells={col} spinId={spinId} delay={r * 0.17 * speed} duration={0.55 * speed} cellH={cellH} pool={pool} byId={byId} accent={theme.accent} />
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <ClusterGrid columns={columns} cellH={cellH} byId={byId} accent={theme.accent} highlight={highlightSet} speed={speed} exitMode={exitMode} />
-                  )}
-
-                  {/* win overlays (lines / ways) */}
-                  {!cluster && highlightSet && (
-                    <div className="pointer-events-none absolute inset-0">
-                      {grid.map((col, r) =>
-                        col.map((_, c) => {
-                          const hit = highlightSet.has(`${r}:${c}`);
-                          return (
-                            <motion.div
-                              key={`${r}:${c}`}
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              className="absolute"
-                              style={{ left: r * cellH, top: c * cellH, width: cellH, height: cellH }}
-                            >
-                              {hit ? (
-                                <motion.div
-                                  className="absolute inset-[4%] rounded-[22%]"
-                                  animate={{ scale: [1, 1.08, 1] }}
-                                  transition={{ duration: 0.6, repeat: Infinity }}
-                                  style={{ boxShadow: `0 0 0 2px ${theme.accent}, 0 0 28px ${theme.glow}`, background: `${theme.glow}22` }}
-                                />
-                              ) : (
-                                <div className="absolute inset-0 bg-ink-950/65" />
-                              )}
-                            </motion.div>
-                          );
-                        })
-                      )}
-                      {cfg.lines && lineWins.length > 0 && (
-                        <svg className="absolute inset-0" width={boardW} height={boardH}>
-                          {lineWins.map((li, k) => (
-                            <motion.polyline
-                              key={li}
-                              points={linePath(li)}
-                              fill="none"
-                              stroke={k % 2 ? theme.glow : theme.accent}
-                              strokeWidth={4}
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              initial={{ pathLength: 0, opacity: 0 }}
-                              animate={{ pathLength: 1, opacity: 1 }}
-                              transition={{ duration: 0.5, delay: k * 0.08 }}
-                              style={{ filter: `drop-shadow(0 0 6px ${theme.glow})` }}
-                            />
-                          ))}
-                        </svg>
-                      )}
-                    </div>
-                  )}
-
-                  {/* multiplier badges (cluster) */}
-                  <AnimatePresence>
-                    {multBadges.map((m, i) => (
-                      <motion.div
-                        key={`${m.pos[0]}:${m.pos[1]}:${i}`}
-                        initial={{ scale: 0, rotate: -40 }}
-                        animate={{ scale: 1, rotate: 0 }}
-                        exit={{ scale: 0 }}
-                        transition={{ type: 'spring', stiffness: 400, damping: 12, delay: i * 0.1 }}
-                        className="pointer-events-none absolute grid place-items-center"
-                        style={{ left: m.pos[0] * cellH, top: m.pos[1] * cellH, width: cellH, height: cellH }}
-                      >
-                        <span className="rounded-lg bg-black/70 px-2 py-0.5 font-display text-lg font-black text-fuchsia-300 shadow-[0_0_20px_#e879f9]">×{m.value}</span>
-                      </motion.div>
-                    ))}
-                  </AnimatePresence>
-
-                  {/* banners */}
-                  <AnimatePresence>
-                    {banner && (
-                      <motion.div
-                        className="absolute inset-0 z-20 grid place-items-center bg-ink-950/60 backdrop-blur-[2px]"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                      >
-                        <motion.div
-                          initial={{ scale: 0.3, rotateX: 90 }}
-                          animate={{ scale: 1, rotateX: 0 }}
-                          exit={{ scale: 1.5, opacity: 0 }}
-                          transition={{ type: 'spring', stiffness: 220, damping: 13 }}
-                          style={{ transformPerspective: 600 }}
-                          className="text-center"
-                        >
-                          <div
-                            className="font-display text-4xl font-black italic md:text-6xl"
-                            style={{ background: `linear-gradient(180deg,#fff,${theme.accent})`, WebkitBackgroundClip: 'text', color: 'transparent', filter: `drop-shadow(0 0 24px ${theme.glow})` }}
-                          >
-                            {banner.title}
-                          </div>
-                          {banner.sub && <div className="mt-2 font-display text-lg font-bold text-white/85">{banner.sub}</div>}
-                        </motion.div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
                 </div>
-              </div>
-            </div>
-          </motion.div>
+              ) : (
+                <ClusterGrid columns={columns} cellH={cellH} byId={byId} cfg={cfg} highlight={highlightSet} speed={speed} exitMode={exitMode} />
+              )}
 
-          {/* HUD */}
-          <div className="mt-5 grid grid-cols-3 items-center gap-3">
-            <div className="glass rounded-2xl px-4 py-2.5 text-center">
-              <div className="text-[10px] font-bold uppercase tracking-widest text-white/40">{fs ? 'Free spins' : 'Last win'}</div>
-              <div className="font-mono text-lg font-bold">
-                {fs ? (
-                  <span style={{ color: theme.accent }}>
-                    {fs.left} / {fs.total}
-                  </span>
-                ) : (
-                  <NumberFlow value={lastWin} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
-                )}
-              </div>
-            </div>
-            <motion.div
-              key={shownWin > 0 ? 'win' : 'idle'}
-              initial={{ scale: 0.8 }}
-              animate={{ scale: 1 }}
-              className="rounded-2xl px-4 py-2.5 text-center ring-1"
-              style={{ background: shownWin > 0 ? `${theme.glow}22` : 'rgba(255,255,255,.03)', borderColor: theme.glow, boxShadow: shownWin > 0 ? `0 0 40px -10px ${theme.glow}` : undefined }}
-            >
-              <div className="text-[10px] font-bold uppercase tracking-widest text-white/50">Win</div>
-              <div className="font-mono text-2xl font-black" style={{ color: shownWin > 0 ? theme.accent : '#ffffff55' }}>
-                <NumberFlow value={shownWin} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
-              </div>
-            </motion.div>
-            <div className="glass rounded-2xl px-4 py-2.5 text-center">
-              <div className="text-[10px] font-bold uppercase tracking-widest text-white/40">{fs ? 'Feature win' : 'Balance'}</div>
-              <div className="font-mono text-lg font-bold text-neon-gold">
-                <NumberFlow value={fs ? fs.win : user?.balance ?? 0} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
-              </div>
-            </div>
-          </div>
+              {/* highlights for cylinders */}
+              {!cluster && highlightSet && (
+                <div className="pointer-events-none absolute inset-0">
+                  {grid.map((col, r) =>
+                    col.map((_, c) => {
+                      const hit = highlightSet.has(`${r}:${c}`);
+                      return (
+                        <div key={`${r}:${c}`} className="absolute" style={{ left: r * cellH, top: rowY(c) - rowH(c) / 2, width: cellH, height: rowH(c) }}>
+                          {hit ? (
+                            <motion.div
+                              className="absolute inset-[5%] rounded-[4px]"
+                              initial={{ opacity: 0, scale: 0.8 }}
+                              animate={{ opacity: 1, scale: [1, 1.05, 1] }}
+                              transition={{ scale: { duration: 0.7, repeat: Infinity }, opacity: { duration: 0.2 } }}
+                              style={{ boxShadow: `0 0 0 2px ${t.accent}, 0 0 30px ${t.glow}aa, inset 0 0 20px ${t.glow}55` }}
+                            />
+                          ) : (
+                            <div className="absolute inset-0 bg-ink-0/60" />
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                  {cfg.lines && activeLines.size > 0 && (
+                    <svg className="absolute inset-0" width={boardW} height={boardH}>
+                      {[...activeLines].map((li, k) => (
+                        <motion.polyline
+                          key={`${li}-${focus}`}
+                          points={linePath(li)}
+                          fill="none"
+                          stroke={k % 2 ? t.glow : t.accent}
+                          strokeWidth={3}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          initial={{ pathLength: 0 }}
+                          animate={{ pathLength: 1 }}
+                          transition={{ duration: 0.45, delay: k * 0.06 }}
+                          style={{ filter: `drop-shadow(0 0 6px ${t.glow})` }}
+                        />
+                      ))}
+                    </svg>
+                  )}
+                </div>
+              )}
 
-          {/* controls */}
-          <div className="mt-4 grid gap-3 md:grid-cols-[1fr_auto]">
-            <div className="glass rounded-2xl p-4">
-              <BetInput value={amount} onChange={setAmount} disabled={busy || autoLeft > 0} />
-            </div>
-            <div className="glass flex flex-col gap-2 rounded-2xl p-4 md:w-72">
-              <motion.button
-                whileHover={{ scale: busy ? 1 : 1.03 }}
-                whileTap={{ scale: 0.94 }}
-                disabled={busy || autoLeft > 0}
-                onClick={() => spinOnce()}
-                className="relative h-20 overflow-hidden rounded-2xl font-display text-2xl font-black tracking-wider text-white disabled:opacity-60"
-                style={{ background: `linear-gradient(135deg, ${theme.from}, ${theme.to})`, boxShadow: `0 14px 40px -12px ${theme.glow}, inset 0 1px 0 #fff6` }}
-              >
-                <span className="pointer-events-none absolute inset-0 shine opacity-50" />
-                <motion.span className="relative inline-flex items-center gap-2" animate={busy ? { rotate: 360 } : { rotate: 0 }} transition={busy ? { duration: 0.8, repeat: Infinity, ease: 'linear' } : {}}>
-                  {busy ? '◎' : 'SPIN'}
-                </motion.span>
-              </motion.button>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setTurbo((t) => !t)}
-                  className={cn('flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl text-xs font-bold ring-1 transition', turbo ? 'bg-neon-gold/20 text-neon-gold ring-neon-gold/40' : 'bg-white/5 text-white/60 ring-white/10')}
-                >
-                  <Zap size={14} /> Turbo
-                </button>
-                {autoLeft > 0 ? (
-                  <button onClick={() => (stopAuto.current = true)} className="flex h-10 flex-[1.4] items-center justify-center gap-1.5 rounded-xl bg-neon-red/20 text-xs font-bold text-neon-red ring-1 ring-neon-red/40">
-                    <Square size={12} /> Stop ({autoLeft})
-                  </button>
-                ) : (
-                  <button
-                    disabled={busy}
-                    onClick={runAuto}
-                    className="flex h-10 flex-[1.4] items-center justify-center gap-1.5 rounded-xl bg-white/5 text-xs font-bold text-white/70 ring-1 ring-white/10 hover:text-white disabled:opacity-50"
+              {/* cluster multipliers */}
+              <AnimatePresence>
+                {multBadges.map((m, i) => (
+                  <motion.div
+                    key={`${m.pos[0]}:${m.pos[1]}:${i}`}
+                    initial={{ scale: 0, rotate: -40 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    exit={{ scale: 0 }}
+                    transition={{ type: 'spring', stiffness: 400, damping: 12, delay: i * 0.1 }}
+                    className="pointer-events-none absolute grid place-items-center"
+                    style={{ left: m.pos[0] * cellH, top: m.pos[1] * cellH, width: cellH, height: cellH }}
                   >
-                    <Repeat size={14} /> Auto ×{autoCount}
-                  </button>
+                    <span className="display rounded-[2px] bg-paper px-2 text-3xl text-ink-0">×{m.value}</span>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+
+              {/* banners */}
+              <AnimatePresence>
+                {banner && (
+                  <motion.div className="absolute inset-0 z-20 grid place-items-center bg-ink-0/75" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                    <motion.div initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} exit={{ scaleY: 0 }} transition={{ duration: 0.45, ease: [0.76, 0, 0.24, 1] }} className="w-full py-6 text-center text-ink-0" style={{ background: t.accent }}>
+                      <div className="display text-[clamp(2.6rem,7vw,5.5rem)]">{banner.title}</div>
+                      {banner.sub && <div className="label mt-1 opacity-70">{banner.sub}</div>}
+                    </motion.div>
+                  </motion.div>
                 )}
-              </div>
-              <Segmented size="sm" value={autoCount} onChange={setAutoCount} disabled={autoLeft > 0} options={[10, 25, 50, 100].map((v) => ({ value: v, label: v }))} />
+              </AnimatePresence>
             </div>
+            {markers && <LineMarkers rows={markerRows(1)} rowY={rowY} active={activeLines} accent={t.accent} side="r" />}
           </div>
-          <p className="mt-3 text-center text-xs text-white/30">Press <kbd className="rounded bg-white/10 px-1.5 py-0.5 font-mono">Space</kbd> to spin</p>
+        </div>
+
+        {/* message bar */}
+        <div className="relative flex min-h-11 items-center justify-between gap-4 border-t border-paper/10 bg-ink-0/60 px-4 md:px-7">
+          <AnimatePresence mode="wait">
+            <motion.div key={String(focus) + String(busy) + String(wins.length) + String(!!fs)} initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }} transition={{ duration: 0.2 }} className="label text-paper/75">
+              {msg ?? <span className="text-paper/40">Place your bet · Space to spin</span>}
+            </motion.div>
+          </AnimatePresence>
+          <div className="label hidden text-paper/30 sm:block">{cfg.fs ? `${cfg.fs.trigger}+ scatters = ${cfg.fs.spins} free spins` : 'Classic · no features'}</div>
         </div>
       </div>
 
-      <LiveFeed limit={8} />
+      {/* control deck */}
+      <div className="mt-3 grid gap-3 rounded-[6px] border border-paper/10 bg-ink-1/90 p-3 md:grid-cols-[1fr_auto_1fr] md:items-center md:p-4">
+        <div className="flex items-stretch gap-3">
+          <div className="flex-1">
+            <div className="label mb-1.5 text-paper/40">Stake</div>
+            <div className="flex h-14 items-stretch rounded-[3px] border border-paper/12 bg-ink-0/70">
+              <button disabled={busy || !!autoLeft} onClick={() => { sfx.click(); setLevel((l) => Math.max(0, l - 1)); }} className="w-12 text-xl text-paper/50 hover:bg-paper/5 hover:text-paper disabled:opacity-30">−</button>
+              <div className="flex flex-1 items-center justify-center gap-2 border-x border-paper/10">
+                <CoinIcon className="h-[18px] w-[18px]" />
+                <span className="num text-xl font-semibold"><NumberFlow value={amount} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} /></span>
+              </div>
+              <button disabled={busy || !!autoLeft} onClick={() => { sfx.click(); setLevel((l) => Math.min(LEVELS.length - 1, l + 1)); }} className="w-12 text-xl text-paper/50 hover:bg-paper/5 hover:text-paper disabled:opacity-30">+</button>
+            </div>
+          </div>
+          <div className="w-32">
+            <div className="label mb-1.5 text-paper/40">Win</div>
+            <div className={cn('num flex h-14 items-center justify-end rounded-[3px] border px-3 text-xl font-semibold transition-colors', shownWin > 0 ? 'border-acid/60 text-acid' : 'border-paper/10 text-paper/30')}>
+              <NumberFlow value={shownWin} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
+            </div>
+          </div>
+        </div>
 
-      <Modal open={payOpen} onClose={() => setPayOpen(false)} title={`${cfg.name} — paytable`} className="max-w-2xl">
+        <div className="flex items-center justify-center gap-4">
+          <button
+            onClick={() => setTurbo((x) => !x)}
+            className={cn('grid h-12 w-12 place-items-center rounded-full border transition', turbo ? 'border-acid bg-acid/15 text-acid' : 'border-paper/15 text-paper/50 hover:text-paper')}
+            title="Turbo"
+          >
+            <Icon.bolt size={18} />
+          </button>
+          <motion.button
+            data-cursor="SPIN"
+            whileTap={{ scale: 0.92 }}
+            disabled={busy || !!autoLeft}
+            onClick={() => spinOnce()}
+            className="relative grid h-24 w-24 place-items-center rounded-full text-ink-0 disabled:cursor-wait"
+            style={{ background: `radial-gradient(circle at 35% 30%, #f4ffc9, ${t.accent} 45%, ${shade(t.accent, 0.55)} 100%)`, boxShadow: `0 0 0 6px #0b0b0d, 0 0 0 7px ${t.accent}55, 0 18px 40px -10px ${t.accent}aa, inset 0 -6px 12px rgba(0,0,0,.25)` }}
+          >
+            <motion.span animate={busy ? { rotate: 360 } : { rotate: 0 }} transition={busy ? { duration: 0.6, repeat: Infinity, ease: 'linear' } : { duration: 0.3 }}>
+              <Icon.spin size={40} strokeWidth={2.2} />
+            </motion.span>
+            {!busy && <span className="absolute inset-0 animate-ping rounded-full border opacity-20" style={{ borderColor: t.accent, animationDuration: '2.4s' }} />}
+          </motion.button>
+          {autoLeft > 0 ? (
+            <button onClick={() => (stopAuto.current = true)} className="grid h-12 w-12 place-items-center rounded-full border border-ember bg-ember/15 text-ember" title="Stop autoplay">
+              <span className="num text-xs font-bold">{autoLeft}</span>
+            </button>
+          ) : (
+            <button disabled={busy} onClick={runAuto} className="grid h-12 w-12 place-items-center rounded-full border border-paper/15 text-paper/50 transition hover:text-paper disabled:opacity-30" title={`Autoplay ×${autoCount}`}>
+              <Icon.repeat size={18} />
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-end justify-end gap-3">
+          <div>
+            <div className="label mb-1.5 text-paper/40">Autoplay</div>
+            <div className="flex h-14 rounded-[3px] border border-paper/12 bg-ink-0/70 p-1">
+              {[10, 25, 50, 100].map((n) => (
+                <button key={n} disabled={!!autoLeft} onClick={() => setAutoCount(n)} className={cn('num w-11 rounded-[2px] text-xs transition', autoCount === n ? 'bg-paper text-ink-0' : 'text-paper/50 hover:text-paper')}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="label mb-1.5 text-paper/40">Balance</div>
+            <div className="num flex h-14 items-center text-xl font-semibold text-paper">
+              <NumberFlow value={user?.balance ?? 0} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-10">
+        <LiveTable limit={8} />
+      </div>
+
+      <Modal open={payOpen} onClose={() => setPayOpen(false)} kicker={`(Paytable) — ${modeLabel(cfg)}`} title={cfg.name} className="max-w-3xl">
         <Paytable cfg={cfg} />
       </Modal>
     </div>
   );
 }
 
-function Paytable({ cfg }: { cfg: SlotConfig }) {
-  const counts = cfg.mode === 'cluster' ? ['8', '10', '12'] : cfg.reels === 3 ? ['3'] : ['3', '4', '5'];
+function LineMarkers({ rows, rowY, active, accent, side }: { rows: number[][]; rowY: (r: number) => number; active: Set<number>; accent: string; side: 'l' | 'r' }) {
   return (
-    <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1 text-sm" data-lenis-prevent>
-      <p className="text-white/60">
-        Payouts shown as multiples of your <b className="text-white">total bet</b>.{' '}
-        {cfg.mode === 'lines' && `${cfg.lines?.length} fixed paylines, wins pay left to right.`}
-        {cfg.mode === 'ways' && `${cfg.ways} ways — matching symbols on adjacent reels from the left, in any row.`}
-        {cfg.mode === 'cluster' && '8+ identical symbols anywhere pay. Winning symbols explode and new ones tumble in — chains continue until no win.'}
-        {cfg.fs && ` ${cfg.fs.trigger}+ scatters award ${cfg.fs.spins} free spins${cfg.fs.mult ? ` with all wins ×${cfg.fs.mult}` : ''}.`}
-        {cfg.mode === 'cluster' && ' Multiplier symbols add up and multiply the total tumble win.'}
+    <div className={cn('relative w-[42px]', side === 'l' ? 'mr-0' : 'ml-0')}>
+      {rows.map((ids, r) => (
+        <div key={r} className={cn('absolute flex w-full flex-wrap gap-[2px] px-1', side === 'l' ? 'justify-end' : 'justify-start')} style={{ top: rowY(r) - 22 }}>
+          {ids.map((li) => (
+            <span
+              key={li}
+              className="num grid h-[13px] w-[16px] place-items-center rounded-[2px] text-[8px] transition-colors"
+              style={active.has(li) ? { background: accent, color: '#08080a' } : { background: 'rgba(236,232,223,.06)', color: 'rgba(236,232,223,.35)' }}
+            >
+              {li + 1}
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Paytable({ cfg }: { cfg: SlotConfig }) {
+  return (
+    <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1" data-lenis-prevent>
+      <p className="serif text-xl leading-snug text-paper/70">
+        Payouts are multiples of your total stake.{' '}
+        {cfg.mode === 'lines' && `${cfg.lines?.length} fixed lines pay left to right.`}
+        {cfg.mode === 'ways' && `${cfg.ways} ways — adjacent reels from the left, any row.`}
+        {cfg.mode === 'cluster' && 'Eight or more of a symbol anywhere pays; winners tumble away and chains continue.'}
+        {cfg.fs && ` ${cfg.fs.trigger}+ scatters award ${cfg.fs.spins} free spins${cfg.fs.mult ? `, every win ×${cfg.fs.mult}` : ''}.`}
       </p>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-px bg-paper/10 sm:grid-cols-2">
         {cfg.symbols
           .slice()
           .reverse()
           .map((s) => (
-            <div key={s.id} className="flex items-center gap-3 rounded-2xl bg-white/[.04] p-2 ring-1 ring-white/5">
-              <div className="h-14 w-14 shrink-0">
-                <SymbolView s={s} size={56} accent={cfg.theme.accent} />
+            <div key={s.id} className="flex items-center gap-4 bg-ink-1 p-3">
+              <div className="h-16 w-16 shrink-0">
+                <SymbolView s={s} size={64} cfg={cfg} />
               </div>
-              <div className="flex-1 font-mono text-xs">
+              <div className="num flex-1 text-xs">
                 {s.mult ? (
                   <span className="text-fuchsia-300">×{Math.min(...s.mult)} – ×{Math.max(...s.mult)} multiplier</span>
                 ) : s.pays ? (
                   Object.entries(s.pays).map(([k, v]) => (
-                    <div key={k} className="flex justify-between">
-                      <span className="text-white/45">{cfg.mode === 'cluster' && counts.includes(k) ? `${k}+` : `${k}×`}</span>
-                      <span className="font-bold text-white">{v}×</span>
+                    <div key={k} className="flex justify-between border-b border-paper/[.05] py-0.5 last:border-0">
+                      <span className="text-paper/40">{cfg.mode === 'cluster' && !s.scatter ? `${k}+` : `${k}×`}</span>
+                      <span className="font-semibold">{v}×</span>
                     </div>
                   ))
                 ) : null}
-                {s.wild && <div className="mt-1 text-[10px] text-white/40">Substitutes all except scatter</div>}
+                {s.wild && <div className="label mt-1 text-paper/35">Substitutes all but scatter</div>}
               </div>
             </div>
           ))}
       </div>
-    </div>
-  );
-}
-
-function MarqueeLights({ color }: { color: string }) {
-  const n = 22;
-  return (
-    <div className="pointer-events-none absolute inset-0">
-      {Array.from({ length: n }).map((_, i) => {
-        const t = i / n;
-        const side = Math.floor(t * 4);
-        const f = (t * 4) % 1;
-        const pos = [
-          { left: `${f * 100}%`, top: 0 },
-          { left: '100%', top: `${f * 100}%` },
-          { left: `${(1 - f) * 100}%`, top: '100%' },
-          { left: 0, top: `${(1 - f) * 100}%` },
-        ][side];
-        return (
-          <motion.span
-            key={i}
-            className="absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
-            style={{ ...pos, background: color, boxShadow: `0 0 8px ${color}` }}
-            animate={{ opacity: [0.2, 1, 0.2] }}
-            transition={{ duration: 1.2, repeat: Infinity, delay: (i % 3) * 0.4 }}
-          />
-        );
-      })}
-    </div>
-  );
-}
-
-function FloatingDecor({ symbols }: { symbols: string[] }) {
-  const items = useMemo(
-    () => Array.from({ length: 10 }, (_, i) => ({ e: symbols[i % symbols.length], x: Math.random() * 100, y: Math.random() * 100, s: 24 + Math.random() * 40, d: 6 + Math.random() * 8, r: Math.random() * 40 - 20 })),
-    [symbols]
-  );
-  return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      {items.map((it, i) => (
-        <motion.span
-          key={i}
-          className="absolute opacity-15 blur-[1px]"
-          style={{ left: `${it.x}%`, top: `${it.y}%`, fontSize: it.s }}
-          animate={{ y: [0, -30, 0], rotate: [it.r, -it.r, it.r] }}
-          transition={{ duration: it.d, repeat: Infinity, ease: 'easeInOut' }}
-        >
-          {it.e}
-        </motion.span>
-      ))}
     </div>
   );
 }

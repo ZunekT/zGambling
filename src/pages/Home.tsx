@@ -1,25 +1,28 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ArrowRight, Sparkles, ShieldCheck, Zap } from 'lucide-react';
-import { ORIGINALS } from '@/lib/games';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useLenis } from 'lenis/react';
+import { ORIGINALS, gameLabel, type GameMeta } from '@/lib/games';
 import { useSlots } from '@/lib/slots';
 import { useStore } from '@/lib/store';
 import { api } from '@/lib/api';
-import { GameCard, SlotCard } from '@/components/GameCard';
-import { LiveFeed } from '@/components/LiveFeed';
-import { Button } from '@/components/ui/Button';
-import { CoinIcon } from '@/components/ui/Coins';
 import { fmt, fmtMult } from '@/lib/utils';
-import { gameEmoji, gameLabel } from '@/lib/games';
-import SplitText from '@/components/reactbits/SplitText/SplitText';
-import RotatingText from '@/components/reactbits/RotatingText/RotatingText';
-import CountUp from '@/components/reactbits/CountUp/CountUp';
-import Aurora from '@/components/reactbits/Aurora/Aurora';
-import StarBorder from '@/components/reactbits/StarBorder/StarBorder';
-import SpotlightCard from '@/components/reactbits/SpotlightCard/SpotlightCard';
+import { useNow } from '@/lib/live';
+import { Button } from '@/components/ui/Button';
+import { SectionHead } from '@/components/ui/SectionHead';
+import { Icon, GameIcon } from '@/components/ui/Icons';
+import { StretchText } from '@/components/home/StretchText';
+import { SlotRing } from '@/components/home/SlotRing';
+import { FairDiagram } from '@/components/home/FairDiagram';
+import { LiveTable } from '@/components/LiveTable';
+import { Footer } from '@/components/layout/Footer';
+import { ObjectView } from '@/three/ObjectView';
+import ScrollVelocity from '@/components/reactbits/ScrollVelocity/ScrollVelocity';
+import SplitFlapText from '@/components/reactbits/SplitFlapText/SplitFlapText';
 
-const HeroScene = lazy(() => import('@/components/three/HeroScene'));
+gsap.registerPlugin(ScrollTrigger);
 
 type Board = {
   rich: { username: string; balance: number }[];
@@ -27,183 +30,255 @@ type Board = {
   stats: { bets: number; wagered: number; best: number; users: number };
 };
 
-function SectionTitle({ kicker, title, to }: { kicker: string; title: string; to?: string }) {
+function Clock() {
+  const now = useNow(1000);
+  const d = new Date(now);
+  return <span>Floor time {d.toLocaleTimeString('en-GB', { hour12: false })}</span>;
+}
+
+/* ------------------------------------------------------------------ hero */
+function Hero() {
+  const user = useStore((s) => s.user);
+  const openAuth = useStore((s) => s.openAuth);
+  const nav = useNavigate();
   return (
-    <div className="mb-5 flex items-end justify-between gap-4">
-      <div>
-        <div className="text-xs font-bold uppercase tracking-[.3em] text-neon-pink">{kicker}</div>
-        <h2 className="mt-1 font-display text-2xl font-black md:text-3xl">{title}</h2>
+    <section className="relative h-[calc(100svh-6.5rem)] min-h-[600px]">
+      <div className="mx-auto flex h-full max-w-[1680px] flex-col justify-between px-4 pb-6 pt-5 md:px-8">
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }} className="label flex justify-between text-paper/45">
+          <span>(00) House of chance — est. 2026</span>
+          <Clock />
+        </motion.div>
+
+        <div>
+          <div className="grid items-end gap-8 lg:grid-cols-12">
+            <h1 className="lg:col-span-8">
+              <span className="block text-[clamp(4.2rem,13.5vw,14.5rem)]">
+                <StretchText text="Play money." delay={0.35} />
+              </span>
+              <span className="flex items-baseline gap-[0.12em] text-[clamp(4.2rem,13.5vw,14.5rem)]">
+                <motion.span
+                  className="serif pr-2 text-[0.82em] leading-none text-acid"
+                  initial={{ opacity: 0, x: -40, rotate: -6 }}
+                  animate={{ opacity: 1, x: 0, rotate: 0 }}
+                  transition={{ delay: 0.9, duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  real
+                </motion.span>
+                <StretchText text="Nerve." delay={0.75} />
+              </span>
+            </h1>
+            <motion.div className="lg:col-span-4 lg:pb-8" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.2, duration: 1, ease: [0.16, 1, 0.3, 1] }}>
+              <p className="serif text-[26px] leading-[1.15] text-paper/85 md:text-3xl">
+                Twenty-two games on one ledger. Zero real money. Every outcome is signed <span className="text-acid">before</span> you place the bet.
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <Button size="lg" magnetic data-cursor="ENTER" label={user ? 'Enter the floor →' : 'Claim 1,000 coins →'} onClick={() => (user ? nav('/slots') : openAuth('register'))} />
+                <Button size="lg" variant="line" label="How it's fair" onClick={() => document.getElementById('fair')?.scrollIntoView({ behavior: 'smooth' })} />
+              </div>
+            </motion.div>
+          </div>
+          <motion.div initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 1, duration: 1.4, ease: [0.76, 0, 0.24, 1] }} className="mt-8 h-px origin-left bg-paper/15" />
+          <div className="label mt-3 grid grid-cols-2 gap-2 text-paper/40 md:grid-cols-4">
+            <span>08 originals</span>
+            <span>14 slot machines</span>
+            <span className="max-md:hidden">RTP up to 99.00%</span>
+            <span className="flex items-center justify-end gap-2 max-md:hidden">
+              Scroll <motion.span animate={{ y: [0, 5, 0] }} transition={{ repeat: Infinity, duration: 1.6 }}>↓</motion.span>
+            </span>
+          </div>
+        </div>
       </div>
-      {to && (
-        <Link to={to} className="group flex items-center gap-1 text-sm font-semibold text-white/60 hover:text-white">
-          View all <ArrowRight size={16} className="transition group-hover:translate-x-1" />
-        </Link>
-      )}
-    </div>
+    </section>
   );
 }
 
+/* ------------------------------------------------------------------ originals (pinned horizontal) */
+function OriginalCard({ g }: { g: GameMeta }) {
+  const [hover, setHover] = useState(false);
+  return (
+    <Link
+      to={g.path}
+      data-cursor="PLAY"
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      className="group relative flex h-[min(68vh,600px)] w-[min(82vw,400px)] shrink-0 flex-col border border-paper/12 transition-colors duration-500 hover:border-acid/70"
+    >
+      <div className="label flex items-center justify-between border-b border-paper/10 bg-ink-1 px-4 py-3 text-paper/45">
+        <span className="flex items-center gap-2"><span className="text-paper/80">{g.index}</span> / 08</span>
+        {g.tag && <span className="bg-paper px-1.5 py-0.5 font-bold text-ink-0">{g.tag}</span>}
+        <span>max {g.max}</span>
+      </div>
+      <div className="relative flex-1">
+        <ObjectView kind={g.model} active={hover} bg="#0d0d10" className="absolute inset-0" distance={5.4} />
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(transparent_60%,rgba(13,13,16,.9))]" />
+        <div className="pointer-events-none absolute left-4 top-4 h-2 w-2 bg-acid opacity-0 transition-opacity group-hover:opacity-100" />
+      </div>
+      <div className="relative border-t border-paper/10 bg-ink-1 px-5 pb-5 pt-4">
+        <div className="display text-[clamp(3.2rem,5vw,4.6rem)] transition-[font-stretch] duration-700 ease-[cubic-bezier(.16,1,.3,1)] group-hover:[font-stretch:80%]">{g.name}</div>
+        <p className="serif mt-1 text-xl leading-tight text-paper/65">{g.tagline}</p>
+        <div className="label mt-4 flex items-center justify-between text-paper/40">
+          <span>RTP 99.00%</span>
+          <span className="flex items-center gap-2 text-paper transition-colors group-hover:text-acid">
+            Play <Icon.arrow size={14} className="transition-transform duration-500 group-hover:translate-x-1" />
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+function Originals() {
+  const section = useRef<HTMLElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const mm = gsap.matchMedia();
+    mm.add('(min-width: 900px)', () => {
+      const t = track.current!;
+      const dist = () => t.scrollWidth - window.innerWidth + 64;
+      const tween = gsap.to(t, {
+        x: () => -dist(),
+        ease: 'none',
+        scrollTrigger: { trigger: section.current, start: 'top top+=64', end: () => `+=${dist()}`, pin: true, scrub: 0.8, invalidateOnRefresh: true, anticipatePin: 1 },
+      });
+      return () => tween.kill();
+    });
+    return () => mm.revert();
+  }, []);
+  return (
+    <section ref={section} className="relative overflow-hidden py-6 max-[899px]:py-16">
+      <div ref={track} className="flex w-max items-stretch gap-4 px-4 max-[899px]:w-auto max-[899px]:snap-x max-[899px]:snap-mandatory max-[899px]:overflow-x-auto md:px-8">
+        <div className="flex w-[min(86vw,520px)] shrink-0 flex-col justify-between border-t border-paper/10 pr-6 pt-4">
+          <div className="label flex justify-between text-paper/40"><span>(01)</span><span>House edge 1.00%</span></div>
+          <div>
+            <h2 className="display text-[clamp(4rem,9vw,8.5rem)]">The<br />Originals</h2>
+            <p className="serif mt-5 max-w-sm text-2xl leading-tight text-paper/70">
+              Eight games built in-house. Outcomes computed server-side, animated here — scroll sideways to browse.
+            </p>
+          </div>
+          <div className="label flex items-center gap-3 text-paper/40">
+            <span className="h-px w-16 bg-paper/30" /> drag your wheel
+          </div>
+        </div>
+        {ORIGINALS.map((g) => (
+          <div key={g.id} className="snap-start">
+            <OriginalCard g={g} />
+          </div>
+        ))}
+        <div className="w-4 shrink-0" />
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ page */
 export default function Home() {
-  const user = useStore((s) => s.user);
-  const openAuth = useStore((s) => s.openAuth);
   const slots = useSlots();
+  useLenis(() => ScrollTrigger.update());
+  useEffect(() => {
+    const t = setTimeout(() => ScrollTrigger.refresh(), 1000);
+    return () => clearTimeout(t);
+  }, []);
   const [board, setBoard] = useState<Board | null>(null);
   useEffect(() => {
     api<Board>('/leaderboard', { silent: true }).then(setBoard).catch(() => {});
   }, []);
+  const stats = board?.stats;
 
   return (
-    <div className="space-y-16">
-      {/* HERO */}
-      <section className="relative -mx-3 -mt-5 overflow-hidden md:-mx-6">
-        <div className="pointer-events-none absolute inset-0 opacity-70">
-          <Aurora colorStops={['#ff2bd6', '#8b5cf6', '#22d3ee']} amplitude={1.1} blend={0.6} speed={0.6} dpr={1} />
+    <div>
+      <Hero />
+
+      <div className="overflow-hidden border-y border-paper/10 py-5">
+        <ScrollVelocity
+          texts={['Play money ✳ real nerve ✳', 'Provably fair ✳ no cash out ✳']}
+          velocity={45}
+          className="display px-6 text-[clamp(3rem,8vw,7rem)] text-paper"
+          outlineAlternate
+          skewWithVelocity={6}
+          numCopies={4}
+        />
+      </div>
+
+      <div className="mt-24">
+        <Originals />
+      </div>
+
+      <section className="mx-auto mt-32 max-w-[1680px] px-4 md:px-8">
+        <SectionHead
+          index="02"
+          title="Slot machines"
+          aside="Fourteen cabinets with real cylindrical reels, tumbles, free spins and stacking multipliers."
+          meta={<Link to="/slots" className="group flex items-center gap-2 text-paper/70 hover:text-acid">View all <Icon.arrowUpRight size={14} /></Link>}
+        />
+      </section>
+      <div className="mt-6">{slots && slots.length > 0 && <SlotRing slots={slots} />}</div>
+
+      <section id="fair" className="mx-auto mt-32 max-w-[1680px] px-4 md:px-8">
+        <SectionHead index="03" title="Signed. Sealed." aside="The server commits to a hashed seed first. You add yours. Every result is pure arithmetic you can re-run." />
+        <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_2.2fr]">
+          <div className="serif space-y-4 text-xl leading-snug text-paper/70">
+            <p><span className="label mr-2 not-italic text-acid">01</span>Before you play we publish <em>sha256(serverSeed)</em>. We can't change it afterwards without you noticing.</p>
+            <p><span className="label mr-2 not-italic text-acid">02</span>Each bet mixes it with your client seed and a counter (nonce) through HMAC-SHA256.</p>
+            <p><span className="label mr-2 not-italic text-acid">03</span>Rotate the seed in your profile and the old one is revealed — verify any bet you made.</p>
+          </div>
+          <FairDiagram />
         </div>
-        <div className="relative grid min-h-[620px] items-center gap-6 px-5 py-12 md:px-10 lg:grid-cols-2">
-          <div className="relative z-10">
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-5 inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1.5 text-xs font-semibold ring-1 ring-white/15 backdrop-blur">
-              <Sparkles size={14} className="text-neon-gold" /> 8 originals · 14 slots · provably fair
-            </motion.div>
-            <SplitText
-              text="Play loud."
-              tag="h1"
-              className="font-display text-6xl font-black leading-[.95] tracking-tight md:text-8xl"
-              effect="flip"
-              splitType="chars"
-              trigger="load"
-              textAlign="left"
-            />
-            <SplitText
-              text="Win louder."
-              tag="h1"
-              className="font-display text-6xl font-black leading-[.95] tracking-tight text-neon-pink md:text-8xl [text-shadow:0_0_40px_#ff2bd6aa]"
-              effect="rise"
-              splitType="chars"
-              trigger="load"
-              delay={40}
-              textAlign="left"
-            />
-            <div className="mt-6 flex flex-wrap items-center gap-2 text-lg text-white/70 md:text-xl">
-              The neon casino for
-              <RotatingText
-                texts={['Slots', 'Mines', 'Coinflip', 'Plinko', 'Diamonds', 'Crossing']}
-                mainClassName="overflow-hidden rounded-lg bg-[linear-gradient(135deg,#ff2bd6,#8b5cf6)] px-3 py-0.5 font-display font-bold text-white"
-                staggerDuration={0.02}
-                rotationInterval={2000}
-                effect="flip"
+      </section>
+
+      <section className="mx-auto mt-32 max-w-[1680px] px-4 md:px-8">
+        <SectionHead index="04" title="The board" aside="Numbers straight off the ledger. They flip as the night goes on." />
+        <div className="mt-8 grid gap-px bg-paper/10 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            { k: 'Players', v: String(stats?.users ?? 0) },
+            { k: 'Bets settled', v: String(stats?.bets ?? 0) },
+            { k: 'Coins wagered', v: fmt(stats?.wagered ?? 0, 0).replace(/,/g, ' ') },
+            { k: 'Best multiplier', v: (stats?.best ?? 0).toFixed(2) },
+          ].map((x) => (
+            <div key={x.k} className="bg-ink-0/90 p-5">
+              <div className="label mb-4 text-paper/40">{x.k}</div>
+              <SplitFlapText
+                text={x.v}
+                loop={false}
+                charset=" 0123456789.,"
+                padTo={Math.max(4, x.v.length)}
+                fontSize={38}
+                tileColor="#141418"
+                textColor="#ece8df"
+                tileRadius={2}
+                gap={3}
+                className="zg-flap"
               />
             </div>
-            <div className="mt-8 flex flex-wrap gap-3">
-              {user ? (
-                <Link to="/slots">
-                  <StarBorder as="div" color="#22d3ee" duration={4} className="cursor-pointer" backgroundColor="#0a0717">
-                    <span className="flex items-center gap-2 px-2 font-display font-bold">Start spinning <ArrowRight size={18} /></span>
-                  </StarBorder>
-                </Link>
-              ) : (
-                <Button size="xl" onClick={() => openAuth('register')}>
-                  Claim free coins <ArrowRight size={20} />
-                </Button>
-              )}
-              <Link to="/mines">
-                <Button size="xl" variant="glass">💣 Play Mines</Button>
-              </Link>
-            </div>
-            <div className="mt-10 grid max-w-lg grid-cols-3 gap-3">
-              {[
-                { label: 'Players', v: board?.stats.users ?? 0, d: 0 },
-                { label: 'Bets placed', v: board?.stats.bets ?? 0, d: 0 },
-                { label: 'Best multi', v: board?.stats.best ?? 0, d: 2, s: '×' },
-              ].map((s) => (
-                <div key={s.label} className="glass rounded-2xl p-3">
-                  <div className="font-mono text-xl font-bold md:text-2xl">
-                    <CountUp to={s.v} decimals={s.d} separator="," suffix={s.s} duration={1.6} trigger="load" />
-                  </div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-white/40">{s.label}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="relative h-[420px] lg:h-[600px]">
-            <Suspense fallback={null}>
-              <HeroScene />
-            </Suspense>
-          </div>
-        </div>
-      </section>
-
-      {/* FEATURES */}
-      <section className="grid gap-4 md:grid-cols-3">
-        {[
-          { icon: <ShieldCheck className="text-win" />, t: 'Provably fair', d: 'Every outcome is an HMAC of your seeds. Verify any bet.' },
-          { icon: <Zap className="text-neon-gold" />, t: 'Instant results', d: 'Server-side engine, zero lag, buttery 60fps animations.' },
-          { icon: <Sparkles className="text-neon-pink" />, t: 'Daily coins', d: 'Free bonus every 24h. Never run dry.' },
-        ].map((f, i) => (
-          <motion.div key={f.t} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1 }}>
-            <SpotlightCard className="h-full !rounded-3xl !p-6 ring-1 ring-white/10" spotlightColor="rgba(255,43,214,.25)">
-              <div className="mb-3 grid h-11 w-11 place-items-center rounded-xl bg-white/5 ring-1 ring-white/10">{f.icon}</div>
-              <div className="font-display text-lg font-bold">{f.t}</div>
-              <p className="mt-1 text-sm text-white/55">{f.d}</p>
-            </SpotlightCard>
-          </motion.div>
-        ))}
-      </section>
-
-      {/* ORIGINALS */}
-      <section>
-        <SectionTitle kicker="In-house" title="zGambling Originals" />
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {ORIGINALS.map((g, i) => (
-            <GameCard key={g.id} g={g} i={i} />
           ))}
         </div>
       </section>
 
-      {/* SLOTS */}
-      <section>
-        <SectionTitle kicker="Reels on fire" title="Slots" to="/slots" />
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {(slots ?? []).slice(0, 12).map((s, i) => (
-            <SlotCard key={s.id} s={s} i={i} />
-          ))}
-        </div>
-      </section>
-
-      {/* LIVE + TOP */}
-      <section className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
-        <LiveFeed limit={10} />
-        <div className="glass rounded-3xl p-5">
-          <h3 className="mb-4 font-display text-sm font-bold uppercase tracking-widest">🏆 Biggest wins</h3>
-          <div className="space-y-2">
-            {(board?.wins ?? []).slice(0, 8).map((w, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, x: 20 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.05 }}
-                className="flex items-center gap-3 rounded-2xl bg-white/[.03] p-2.5 ring-1 ring-white/5"
-              >
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/5 text-lg">{gameEmoji(w.game)}</span>
+      <section className="mx-auto mt-32 max-w-[1680px] px-4 md:px-8">
+        <SectionHead index="05" title="Live floor" aside="Every settled bet, as it happens." />
+        <div className="mt-8 grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+          <LiveTable limit={12} />
+          <div className="panel rounded-[4px]">
+            <div className="label border-b border-paper/10 px-4 py-3 text-paper/70">Biggest hits</div>
+            {(board?.wins ?? []).slice(0, 9).map((w, i) => (
+              <motion.div key={i} initial={{ opacity: 0, x: 24 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05 }} className="flex items-center gap-3 border-b border-paper/[.05] px-4 py-3">
+                <span className="num w-6 text-[11px] text-paper/30">{String(i + 1).padStart(2, '0')}</span>
+                <GameIcon id={w.game} size={16} className="text-paper/50" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold">{w.username}</div>
-                  <div className="truncate text-xs text-white/40">{gameLabel(w.game)}</div>
+                  <div className="truncate text-sm">{w.username}</div>
+                  <div className="label truncate text-paper/35">{gameLabel(w.game)}</div>
                 </div>
                 <div className="text-right">
-                  <div className="flex items-center justify-end gap-1 font-mono text-sm font-bold text-win">{fmt(w.payout)} <CoinIcon className="h-4 w-4" /></div>
-                  <div className="font-mono text-xs text-white/40">{fmtMult(w.multiplier)}</div>
+                  <div className="num text-sm font-semibold text-acid">+{fmt(w.payout)}</div>
+                  <div className="num text-[11px] text-paper/40">{fmtMult(w.multiplier)}</div>
                 </div>
               </motion.div>
             ))}
-            {!board?.wins.length && <p className="py-8 text-center text-sm text-white/40">No wins yet. Make history.</p>}
+            {!board?.wins.length && <p className="label px-4 py-12 text-center text-paper/30">No hits yet. History is unwritten.</p>}
           </div>
         </div>
       </section>
 
-      <footer className="border-t border-white/5 pt-8 text-center text-xs text-white/35">
-        <div className="font-display text-base font-black text-white/70">z<span className="text-gradient">Gambling</span></div>
-        <p className="mt-2">A play-money entertainment project. Coins have no monetary value and cannot be withdrawn. 18+ · Play responsibly.</p>
-      </footer>
+      <Footer />
     </div>
   );
 }

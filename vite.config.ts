@@ -12,18 +12,6 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
-    chunkSizeWarningLimit: 1200,
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (/three|@react-three/.test(id)) return 'three';
-            if (/recharts|d3-/.test(id)) return 'charts';
-            if (/gsap/.test(id)) return 'gsap';
-            if (/motion|framer/.test(id)) return 'motion';
-          }
-        },
-      },
-    },
+    chunkSizeWarningLimit: 1400,
   },
 });

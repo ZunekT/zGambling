@@ -1,100 +1,117 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ShieldCheck, Info } from 'lucide-react';
-import { LiveFeed } from './LiveFeed';
+import { LiveTable } from './LiveTable';
 import { Modal } from './ui/Modal';
+import { Icon } from './ui/Icons';
 import { FairnessPanel } from './FairnessPanel';
+import { StretchText } from './home/StretchText';
 import { useStore } from '@/lib/store';
+import { ORIGINALS } from '@/lib/games';
 import { cn } from '@/lib/utils';
-import ShinyText from './reactbits/ShinyText/ShinyText';
 
 export function GameShell({
-  id, title, emoji, from, to, controls, children, info, stageClass,
+  id, controls, children, info, stageClass, transparent,
 }: {
   id: string;
-  title: string;
-  emoji: string;
-  from: string;
-  to: string;
   controls: React.ReactNode;
   children: React.ReactNode;
   info?: React.ReactNode;
   stageClass?: string;
+  transparent?: boolean;
 }) {
+  const g = ORIGINALS.find((x) => x.id === id)!;
   const [fairOpen, setFairOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const disabled = useStore((s) => s.config?.disabledGames.includes(id));
+  const i = ORIGINALS.indexOf(g);
+  const prev = ORIGINALS[(i + ORIGINALS.length - 1) % ORIGINALS.length];
+  const next = ORIGINALS[(i + 1) % ORIGINALS.length];
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-4">
-        <motion.div
-          initial={{ rotateY: -180, scale: 0.5 }}
-          animate={{ rotateY: 0, scale: 1 }}
-          transition={{ type: 'spring', stiffness: 160, damping: 14 }}
-          className="grid h-14 w-14 place-items-center rounded-2xl text-3xl shadow-lg"
-          style={{ background: `linear-gradient(135deg, ${from}, ${to})`, boxShadow: `0 10px 40px -10px ${from}`, transformPerspective: 600 }}
-        >
-          {emoji}
-        </motion.div>
-        <div className="flex-1">
-          <h1 className="font-display text-3xl font-black tracking-tight md:text-4xl">
-            <ShinyText text={title} color="#ffffff" shineColor={from} speed={3} />
-          </h1>
-          <p className="text-sm text-white/45">zGambling Original · Provably fair · 99% RTP</p>
+    <div className="mx-auto max-w-[1500px] px-3 pt-4 md:px-8">
+      <div className="label flex flex-wrap items-center justify-between gap-3 border-b border-paper/10 pb-3 text-paper/45">
+        <div className="flex items-center gap-3">
+          <Link to="/" className="hover:text-acid">Originals</Link>
+          <span>/</span>
+          <span className="text-paper/80">{g.index}</span>
+          <span className="hidden sm:inline">— house edge 1.00% · RTP 99.00% · max {g.max}</span>
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-1">
           {info && (
-            <button onClick={() => setInfoOpen(true)} className="flex h-10 items-center gap-2 rounded-xl bg-white/5 px-3 text-sm font-semibold text-white/70 ring-1 ring-white/10 hover:text-white">
-              <Info size={16} /> Rules
+            <button onClick={() => setInfoOpen(true)} className="flex h-8 items-center gap-1.5 rounded-[2px] px-2.5 text-paper/70 transition hover:bg-paper hover:text-ink-0">
+              <Icon.info size={14} /> Rules
             </button>
           )}
-          <button onClick={() => setFairOpen(true)} className="flex h-10 items-center gap-2 rounded-xl bg-win/10 px-3 text-sm font-semibold text-win ring-1 ring-win/30 hover:bg-win/20">
-            <ShieldCheck size={16} /> Fairness
+          <button onClick={() => setFairOpen(true)} className="flex h-8 items-center gap-1.5 rounded-[2px] px-2.5 text-acid transition hover:bg-acid hover:text-ink-0">
+            <Icon.shield size={14} /> Fairness
           </button>
         </div>
       </div>
 
-      {disabled && <div className="rounded-2xl bg-neon-red/10 p-4 text-sm font-semibold text-neon-red ring-1 ring-neon-red/30">This game is temporarily disabled by the admins.</div>}
+      <div className="mb-5 mt-6 flex flex-wrap items-end justify-between gap-4">
+        <h1 className="text-[clamp(3.8rem,10vw,9rem)] leading-none">
+          <StretchText text={g.name} delay={0.25} />
+        </h1>
+        <motion.p initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }} className="serif max-w-xs pb-3 text-2xl leading-tight text-paper/65">
+          {g.tagline}
+        </motion.p>
+      </div>
 
-      <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
+      {disabled && <div className="label mb-4 border border-ember/40 bg-ember/10 px-4 py-3 text-ember">This table is closed by the house right now.</div>}
+
+      <div className="grid gap-3 lg:grid-cols-[1fr_380px]">
         <motion.div
-          initial={{ opacity: 0, x: -30 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.1 }}
-          className="glass order-2 h-fit space-y-4 rounded-3xl p-5 lg:order-1"
+          initial={{ opacity: 0, clipPath: 'inset(0 0 100% 0)' }}
+          animate={{ opacity: 1, clipPath: 'inset(0 0 0% 0)' }}
+          transition={{ duration: 0.9, ease: [0.76, 0, 0.24, 1], delay: 0.15 }}
+          className={cn('ticks relative min-h-[520px] overflow-hidden rounded-[4px] border border-paper/12', !transparent && 'bg-ink-1/85', stageClass)}
         >
-          {controls}
-        </motion.div>
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.05 }}
-          className={cn('relative order-1 min-h-[460px] overflow-hidden rounded-3xl ring-1 ring-white/10 lg:order-2', stageClass)}
-          style={{ background: `radial-gradient(ellipse at 50% 0%, ${from}22, transparent 60%), radial-gradient(ellipse at 50% 120%, ${to}22, transparent 60%), #0a0717cc` }}
-        >
+          {!transparent && <div className="dotgrid pointer-events-none absolute inset-0 opacity-60" />}
           {children}
         </motion.div>
+        <motion.aside
+          initial={{ opacity: 0, x: 30 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
+          className="panel h-fit space-y-5 rounded-[4px] p-4"
+        >
+          {controls}
+        </motion.aside>
       </div>
-      <LiveFeed limit={8} />
 
-      <Modal open={fairOpen} onClose={() => setFairOpen(false)} title="Provably fair" className="max-w-lg">
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <Link to={prev.path} className="group panel flex items-center justify-between rounded-[4px] px-4 py-3">
+          <span className="label text-paper/40">← {prev.index}</span>
+          <span className="display text-3xl transition-colors group-hover:text-acid">{prev.name}</span>
+        </Link>
+        <Link to={next.path} className="group panel flex items-center justify-between rounded-[4px] px-4 py-3">
+          <span className="display text-3xl transition-colors group-hover:text-acid">{next.name}</span>
+          <span className="label text-paper/40">{next.index} →</span>
+        </Link>
+      </div>
+
+      <div className="mt-10">
+        <LiveTable limit={8} />
+      </div>
+
+      <Modal open={fairOpen} onClose={() => setFairOpen(false)} kicker="(Fairness) — your seeds" title="Provably fair" className="max-w-lg">
         <FairnessPanel />
       </Modal>
       {info && (
-        <Modal open={infoOpen} onClose={() => setInfoOpen(false)} title={`${title} — rules`} className="max-w-lg">
-          <div className="space-y-3 text-sm leading-relaxed text-white/70">{info}</div>
+        <Modal open={infoOpen} onClose={() => setInfoOpen(false)} kicker={`(${g.index}) — how it works`} title={`${g.name} rules`} className="max-w-lg">
+          <div className="serif space-y-3 text-xl leading-snug text-paper/75">{info}</div>
         </Modal>
       )}
     </div>
   );
 }
 
-/** Big result readout used by multiple games. */
-export function ProfileRow({ label, value, className }: { label: string; value: React.ReactNode; className?: string }) {
+/** Large result readout block used on stages. */
+export function Readout({ label, value, tone, className }: { label: string; value: React.ReactNode; tone?: 'acid' | 'ember' | 'paper'; className?: string }) {
   return (
-    <div className={cn('flex items-center justify-between rounded-xl bg-ink-950/60 px-3 py-2.5 ring-1 ring-white/5', className)}>
-      <span className="text-xs font-semibold uppercase tracking-wider text-white/40">{label}</span>
-      <span className="font-mono text-sm font-bold">{value}</span>
+    <div className={className}>
+      <div className="label text-paper/40">{label}</div>
+      <div className={cn('display mt-1 text-5xl', tone === 'acid' && 'text-acid', tone === 'ember' && 'text-ember')}>{value}</div>
     </div>
   );
 }

@@ -1,19 +1,16 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { GameShell } from '@/components/GameShell';
-import { BetInput, useBetAmount } from '@/components/ui/BetInput';
+import { BetInput, Label, useBetAmount } from '@/components/ui/BetInput';
 import { Button } from '@/components/ui/Button';
 import { api } from '@/lib/api';
 import { useStore, requireLogin } from '@/lib/store';
-import { ORIGINALS } from '@/lib/games';
 import { cn, fmt } from '@/lib/utils';
 import { sfx } from '@/lib/sound';
-import { burst } from '@/lib/fx';
+import { fx } from '@/three/fxBus';
+import { useScene } from '@/three/state';
 import { showBigWin } from '@/components/BigWin';
-import { GEM_COLORS } from '@/components/three/gemColors';
-
-const Gems3D = lazy(() => import('@/components/three/Gems3D'));
-const meta = ORIGINALS.find((g) => g.id === 'diamonds')!;
+import { GemStage, GEM_HEX } from '@/three/stages/GemStage';
 
 const HANDS: { id: string; name: string; pattern: number[] }[] = [
   { id: 'five', name: 'Five of a kind', pattern: [0, 0, 0, 0, 0] },
@@ -24,7 +21,7 @@ const HANDS: { id: string; name: string; pattern: number[] }[] = [
   { id: 'pair', name: 'One pair', pattern: [0, 0, 1, 2, 3] },
   { id: 'none', name: 'Nothing', pattern: [0, 1, 2, 3, 4] },
 ];
-const DOTS = ['#3dffa2', '#c084fc', '#fde047', '#ff3d6e', '#22d3ee'];
+const DOTS = ['#c8ff2e', '#b99bff', '#ffe066', '#ff5a3a', '#7fd6ff'];
 
 export default function Diamonds() {
   const [amount, setAmount] = useBetAmount('diamonds', 1);
@@ -54,16 +51,19 @@ export default function Diamonds() {
       const r = await api('/games/diamonds', { body: { amount } });
       setGems(r.gems);
       setRevealId((n) => n + 1);
-      for (let i = 0; i < 5; i++) setTimeout(sfx.gem, 250 + i * 120);
+      for (let i = 0; i < 5; i++) setTimeout(sfx.gem, 260 + i * 115);
       setTimeout(() => {
         setHand(r.hand);
         setLast({ payout: r.payout, multiplier: r.multiplier });
         setBalance(r.balance);
-        if (r.multiplier >= 10) showBigWin(r.payout, r.multiplier);
-        else if (r.multiplier >= 1) { sfx.win(); burst(0.6, 0.45, 0.7); }
-        else sfx.lose();
+        if (r.multiplier >= 10) showBigWin(r.payout, r.multiplier, 'Diamonds');
+        else if (r.multiplier >= 1) {
+          sfx.win();
+          fx.coins(innerWidth * 0.4, innerHeight * 0.45, 22, 0.9);
+          useScene.getState().flash('#7fd6ff');
+        } else sfx.lose();
         setBusy(false);
-      }, 1100);
+      }, 1150);
     } catch {
       setBusy(false);
     }
@@ -72,52 +72,51 @@ export default function Diamonds() {
   return (
     <GameShell
       id="diamonds"
-      title="Diamonds"
-      emoji={meta.emoji}
-      from={meta.from}
-      to={meta.to}
-      info={<p>Five gems are drawn from seven colours. Your payout depends on the "hand" they form — from a single pair up to five of a kind for <b>{pays.five ?? 100}×</b>.</p>}
+      transparent
+      info={<p>Five gems are drawn from seven colours. The hand they form decides the payout — from a single pair up to five of a kind at {pays.five ?? 100}×.</p>}
       controls={
         <>
           <BetInput value={amount} onChange={setAmount} disabled={busy} />
-          <div className="space-y-1.5">
-            {HANDS.map((h) => (
-              <motion.div
-                key={h.id}
-                animate={hand === h.id ? { scale: [1, 1.05, 1] } : { scale: 1 }}
-                className={cn('flex items-center gap-3 rounded-xl px-3 py-2 ring-1 transition-colors', hand === h.id ? (h.id === 'none' ? 'bg-neon-red/15 ring-neon-red/40' : 'bg-win/15 ring-win/50 shadow-[0_0_24px_-8px_#3dffa2]') : 'bg-ink-950/50 ring-white/5')}
-              >
-                <div className="flex gap-1">
-                  {h.pattern.map((p, i) => (
-                    <span key={i} className="h-2.5 w-2.5 rotate-45 rounded-[2px]" style={{ background: DOTS[p], boxShadow: `0 0 6px ${DOTS[p]}` }} />
-                  ))}
-                </div>
-                <span className="flex-1 text-xs font-semibold text-white/70">{h.name}</span>
-                <span className="font-mono text-sm font-bold">{pays[h.id] ?? '—'}×</span>
-              </motion.div>
-            ))}
+          <div>
+            <Label index="02">Hands</Label>
+            <div className="border-t border-paper/10">
+              {HANDS.map((h) => {
+                const on = hand === h.id;
+                return (
+                  <motion.div
+                    key={h.id}
+                    animate={on ? { x: [0, 6, 0] } : { x: 0 }}
+                    className={cn('flex items-center gap-3 border-b border-paper/[.07] px-2 py-2 transition-colors', on && (h.id === 'none' ? 'bg-ember text-ink-0' : 'bg-acid text-ink-0'))}
+                  >
+                    <div className="flex gap-1">
+                      {h.pattern.map((p, i) => (
+                        <span key={i} className="h-2.5 w-2.5 rotate-45" style={{ background: on ? '#08080a' : DOTS[p] }} />
+                      ))}
+                    </div>
+                    <span className={cn('flex-1 text-[13px]', on ? 'font-semibold' : 'text-paper/70')}>{h.name}</span>
+                    <span className="num text-[13px] font-semibold">{pays[h.id] ?? '—'}×</span>
+                  </motion.div>
+                );
+              })}
+            </div>
           </div>
-          <Button size="xl" className="w-full" onClick={play} loading={busy}>
-            Draw gems 💎
-          </Button>
+          <Button size="xl" className="w-full" onClick={play} loading={busy} label="Draw" data-cursor="DRAW" />
         </>
       }
     >
-      <Suspense fallback={null}>
-        <Gems3D gems={gems} revealId={revealId} hot={hot} />
-      </Suspense>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center gap-[3.5%] px-[8%] pb-24">
+      <GemStage className="absolute inset-0" gems={gems} revealId={revealId} hot={hot} />
+      <div className="pointer-events-none absolute inset-x-[7%] top-5 flex gap-[3%]">
         {gems.map((g, i) => (
-          <div key={i} className="h-2 flex-1 rounded-full" style={{ background: g ? GEM_COLORS[g] : '#ffffff10', boxShadow: g && hot[i] ? `0 0 20px ${GEM_COLORS[g]}` : undefined, opacity: g ? 1 : 0.5 }} />
+          <div key={i} className="h-[3px] flex-1" style={{ background: g ? GEM_HEX[g] : 'rgba(236,232,223,.08)', boxShadow: g && hot[i] ? `0 0 16px ${GEM_HEX[g]}` : undefined }} />
         ))}
       </div>
       <AnimatePresence>
         {last && hand && (
-          <motion.div key={revealId} initial={{ opacity: 0, y: 20, scale: 0.7 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} className="pointer-events-none absolute inset-x-0 bottom-6 text-center">
-            <div className={cn('font-display text-3xl font-black', last.multiplier >= 1 ? 'text-win [text-shadow:0_0_30px_#3dffa2]' : last.multiplier > 0 ? 'text-neon-gold' : 'text-white/50')}>
-              {HANDS.find((h) => h.id === hand)?.name} · {last.multiplier}×
+          <motion.div key={revealId} className="pointer-events-none absolute inset-x-0 bottom-6 text-center" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+            <div className={cn('display text-[clamp(2.6rem,6vw,5rem)]', last.multiplier >= 1 ? 'text-acid' : last.multiplier > 0 ? 'text-gold' : 'text-paper/40')}>
+              {HANDS.find((h) => h.id === hand)?.name}
             </div>
-            {last.payout > 0 && <div className="font-mono text-sm text-white/70">+{fmt(last.payout)}</div>}
+            <div className="num text-sm text-paper/70">{last.multiplier}× {last.payout > 0 && `· +${fmt(last.payout)}`}</div>
           </motion.div>
         )}
       </AnimatePresence>

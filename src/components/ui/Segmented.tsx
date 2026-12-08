@@ -15,31 +15,24 @@ export function Segmented<T extends string | number>({
 }) {
   const id = useId();
   return (
-    <div className={cn('relative flex rounded-xl bg-ink-950/70 p-1 ring-1 ring-white/10', disabled && 'opacity-50', className)}>
-      {options.map((o) => (
-        <button
-          key={String(o.value)}
-          disabled={disabled}
-          onClick={() => {
-            sfx.click();
-            onChange(o.value);
-          }}
-          className={cn(
-            'relative z-10 flex-1 rounded-lg font-semibold capitalize transition-colors no-tap',
-            size === 'sm' ? 'h-8 text-xs' : 'h-9 text-sm',
-            value === o.value ? 'text-white' : 'text-white/50 hover:text-white/80'
-          )}
-        >
-          {value === o.value && (
-            <motion.span
-              layoutId={id}
-              className="absolute inset-0 -z-10 rounded-lg bg-[linear-gradient(135deg,#ff2bd655,#8b5cf666)] ring-1 ring-white/20 shadow-[0_0_20px_-4px_#ff2bd6]"
-              transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-            />
-          )}
-          {o.label}
-        </button>
-      ))}
+    <div className={cn('relative flex rounded-[3px] border border-paper/10 bg-ink-0/60 p-[3px]', disabled && 'pointer-events-none opacity-40', className)}>
+      {options.map((o) => {
+        const on = value === o.value;
+        return (
+          <button
+            key={String(o.value)}
+            disabled={disabled}
+            onClick={() => {
+              sfx.click();
+              onChange(o.value);
+            }}
+            className={cn('label relative z-10 flex-1 rounded-[2px] font-semibold transition-colors duration-300 no-tap', size === 'sm' ? 'h-7' : 'h-9', on ? 'text-ink-0' : 'text-paper/50 hover:text-paper')}
+          >
+            {on && <motion.span layoutId={id} className="absolute inset-0 -z-10 rounded-[2px] bg-paper" transition={{ type: 'spring', stiffness: 520, damping: 38 }} />}
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -12,55 +12,74 @@ export function useBetAmount(key: string, initial = 1) {
   return [amount, setAmount] as const;
 }
 
-export function Label({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
+export function Label({ children, right, index }: { children: React.ReactNode; right?: React.ReactNode; index?: string }) {
   return (
-    <div className="mb-1.5 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-white/45">
-      <span>{children}</span>
-      {right && <span className="normal-case tracking-normal text-white/60">{right}</span>}
+    <div className="label mb-2 flex items-center justify-between text-paper/45">
+      <span className="flex items-center gap-2">
+        {index && <span className="text-paper/25">{index}</span>}
+        {children}
+      </span>
+      {right && <span className="normal-case tracking-normal text-paper/60">{right}</span>}
     </div>
   );
 }
 
-export function BetInput({ value, onChange, disabled }: { value: number; onChange: (v: number) => void; disabled?: boolean }) {
+const chip = 'label h-8 rounded-[2px] border border-paper/10 bg-paper/[.03] text-paper/60 transition-colors hover:border-paper/40 hover:text-paper disabled:opacity-30';
+
+/** Terminal-style stake input: big mono value, steppers, quick multipliers. */
+export function BetInput({ value, onChange, disabled, index = '01' }: { value: number; onChange: (v: number) => void; disabled?: boolean; index?: string }) {
   const balance = useStore((s) => s.user?.balance ?? 0);
   const cfg = useStore((s) => s.config);
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
-  const clampSet = (v: number) => {
+  const [text, setText] = useState(value.toFixed(2));
+  const [focus, setFocus] = useState(false);
+  useEffect(() => {
+    if (!focus) setText(value.toFixed(2));
+  }, [value, focus]);
+  const set = (v: number) => {
     const min = cfg?.minBet ?? 0.1;
     const max = Math.min(cfg?.maxBet ?? 1e9, Math.max(balance, min));
     const n = Math.round(Math.min(max, Math.max(min, v)) * 100) / 100;
     onChange(n);
-    setText(String(n));
+    setText(n.toFixed(2));
   };
-  const btn = 'h-9 min-w-10 rounded-lg bg-white/5 px-2 text-xs font-bold text-white/70 ring-1 ring-white/10 transition hover:bg-white/10 hover:text-white active:scale-95 disabled:opacity-40';
   return (
     <div>
-      <Label right={`≈ ${fmt(value)}`}>Bet amount</Label>
-      <div className={cn('flex items-center gap-1.5 rounded-xl bg-ink-950/70 p-1.5 ring-1 ring-white/10 focus-within:ring-neon-violet/60', disabled && 'opacity-60')}>
-        <div className="flex flex-1 items-center gap-2 pl-2">
-          <CoinIcon />
+      <Label index={index} right={<span className="num">bal {fmt(balance)}</span>}>Stake</Label>
+      <div className={cn('flex h-14 items-stretch rounded-[3px] border bg-ink-0/70 transition-colors', focus ? 'border-acid/70' : 'border-paper/12', disabled && 'opacity-50')}>
+        <button disabled={disabled} onClick={() => { sfx.click(); set(value - (value > 10 ? 1 : 0.1)); }} className="w-11 text-lg text-paper/50 transition hover:bg-paper/5 hover:text-paper disabled:opacity-30">−</button>
+        <div className="flex flex-1 items-center justify-center gap-2 border-x border-paper/10 px-2">
+          <CoinIcon className="h-[18px] w-[18px]" />
           <input
             inputMode="decimal"
             disabled={disabled}
             value={text}
+            onFocus={() => setFocus(true)}
             onChange={(e) => setText(e.target.value.replace(',', '.'))}
-            onBlur={() => clampSet(Number(text) || 0)}
+            onBlur={() => {
+              setFocus(false);
+              set(Number(text) || 0);
+            }}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-            className="w-full bg-transparent font-mono text-lg font-bold tabular outline-none"
+            className="num w-full min-w-0 bg-transparent text-center text-xl font-semibold outline-none"
           />
         </div>
-        <button disabled={disabled} className={btn} onClick={() => { sfx.click(); clampSet(value / 2); }}>½</button>
-        <button disabled={disabled} className={btn} onClick={() => { sfx.click(); clampSet(value * 2); }}>2×</button>
-        <button disabled={disabled} className={btn} onClick={() => { sfx.click(); clampSet(balance); }}>MAX</button>
+        <button disabled={disabled} onClick={() => { sfx.click(); set(value + (value >= 10 ? 1 : 0.1)); }} className="w-11 text-lg text-paper/50 transition hover:bg-paper/5 hover:text-paper disabled:opacity-30">+</button>
       </div>
-      <div className="mt-2 grid grid-cols-5 gap-1.5">
-        {[1, 5, 10, 50, 100].map((v) => (
-          <button key={v} disabled={disabled} onClick={() => { sfx.click(); clampSet(v); }} className={cn(btn, 'h-7 min-w-0', value === v && 'bg-neon-violet/30 text-white ring-neon-violet/50')}>
-            {v}
-          </button>
-        ))}
+      <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+        <button disabled={disabled} className={chip} onClick={() => { sfx.click(); set(value / 2); }}>½</button>
+        <button disabled={disabled} className={chip} onClick={() => { sfx.click(); set(value * 2); }}>2×</button>
+        <button disabled={disabled} className={chip} onClick={() => { sfx.click(); set(cfg?.minBet ?? 0.1); }}>Min</button>
+        <button disabled={disabled} className={chip} onClick={() => { sfx.click(); set(balance); }}>Max</button>
       </div>
+    </div>
+  );
+}
+
+export function Stat({ label, value, tone, className }: { label: string; value: React.ReactNode; tone?: 'acid' | 'ember' | 'gold'; className?: string }) {
+  return (
+    <div className={cn('flex items-center justify-between border-b border-paper/[.07] py-2.5 last:border-0', className)}>
+      <span className="label text-paper/40">{label}</span>
+      <span className={cn('num text-[13px] font-semibold', tone === 'acid' && 'text-acid', tone === 'ember' && 'text-ember', tone === 'gold' && 'text-gold')}>{value}</span>
     </div>
   );
 }

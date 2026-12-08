@@ -1,72 +1,178 @@
-import { Suspense, useEffect } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { useLocation, useOutlet } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ReactLenis, useLenis } from 'lenis/react';
 import { Toaster } from 'sonner';
-import { Background } from './Background';
-import { Sidebar, MobileNav } from './Sidebar';
-import { Topbar } from './Topbar';
+import { TopBar } from './TopBar';
+import { MenuOverlay } from './MenuOverlay';
+import { Ticker } from './Ticker';
+import { Cursor } from './Cursor';
 import { AuthModal } from './AuthModal';
 import { BigWinOverlay } from '../BigWin';
-import ClickSpark from '../reactbits/ClickSpark/ClickSpark';
+import { lenisHolder, stageClock, useScene, type WorldMode } from '@/three/state';
+import { ORIGINALS } from '@/lib/games';
 
-function ScrollTop() {
-  const { pathname } = useLocation();
+const Stage = lazy(() => import('@/three/Stage'));
+const FxCanvas = lazy(() => import('@/three/Fx'));
+
+export function routeInfo(pathname: string): { key: string; title: string; index: string; mode: WorldMode } {
+  if (pathname === '/') return { key: '/', title: 'Lobby', index: '00', mode: 'home' };
+  if (pathname === '/slots') return { key: pathname, title: 'Slots', index: 'S', mode: 'lobby' };
+  if (pathname.startsWith('/slots/')) {
+    const name = pathname.slice(7).split('-').map((w) => w[0]?.toUpperCase() + w.slice(1)).join(' ');
+    return { key: pathname, title: name, index: 'S', mode: 'game' };
+  }
+  const g = ORIGINALS.find((o) => o.path === pathname);
+  if (g) return { key: pathname, title: g.name, index: g.index, mode: 'game' };
+  if (pathname === '/leaderboard') return { key: pathname, title: 'Ranking', index: 'R', mode: 'lobby' };
+  if (pathname === '/profile') return { key: pathname, title: 'Profile', index: 'P', mode: 'quiet' };
+  if (pathname.startsWith('/admin')) return { key: '/admin', title: 'Admin', index: 'A', mode: 'quiet' };
+  return { key: pathname, title: 'Lost', index: '404', mode: 'quiet' };
+}
+
+/** Keeps the outlet of an exiting page frozen so the old page animates out, not the new one. */
+function FrozenOutlet() {
+  const o = useOutlet();
+  const [f] = useState(o);
+  return f;
+}
+
+const SLATS = 6;
+const ease = [0.76, 0, 0.24, 1] as const;
+
+function Page({ title, index, children }: { title: string; index: string; children: React.ReactNode }) {
   const lenis = useLenis();
   useEffect(() => {
-    lenis?.scrollTo(0, { immediate: true });
     window.scrollTo(0, 0);
-  }, [pathname, lenis]);
+    lenis?.scrollTo(0, { immediate: true, force: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <motion.div initial="cover" animate="reveal" exit="leave" className="relative">
+      <div className="pt-14 md:pt-16">{children}</div>
+      <div className="pointer-events-none fixed inset-0 z-[85]">
+        {Array.from({ length: SLATS }).map((_, i) => (
+          <motion.div
+            key={i}
+            className="absolute top-0 h-full border-r border-paper/[.06] bg-ink-1"
+            style={{ left: `${(i * 100) / SLATS}%`, width: `${100 / SLATS + 0.15}%`, originY: 0 }}
+            variants={{
+              cover: { scaleY: 1 },
+              reveal: { scaleY: 0, transition: { duration: 0.7, ease, delay: 0.22 + i * 0.045 } },
+              leave: { scaleY: 1, transition: { duration: 0.45, ease, delay: i * 0.035 } },
+            }}
+          />
+        ))}
+        <motion.div
+          className="absolute inset-0 grid place-items-center overflow-hidden"
+          variants={{ cover: { opacity: 1 }, reveal: { opacity: 0, transition: { duration: 0.2, delay: 0.2 } }, leave: { opacity: 0 } }}
+        >
+          <div className="text-center">
+            <div className="label text-paper/40">({index}) — zGambling</div>
+            <motion.div
+              className="display mt-2 text-[clamp(4rem,16vw,14rem)] text-paper"
+              variants={{ cover: { y: '0%', skewY: 0 }, reveal: { y: '-30%', skewY: -4, transition: { duration: 0.5, ease } } }}
+            >
+              {title}
+            </motion.div>
+          </div>
+        </motion.div>
+      </div>
+    </motion.div>
+  );
+}
+
+/** Bridges Lenis <-> WebGL loop <-> ScrollTrigger, with a fallback RAF if WebGL is unavailable. */
+function LenisBridge({ locked }: { locked: boolean }) {
+  const lenis = useLenis();
+  useEffect(() => {
+    if (!lenis) return;
+    lenisHolder.current = lenis;
+    let raf = 0;
+    const loop = (t: number) => {
+      if (performance.now() - stageClock.last > 60) lenis.raf(t);
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      lenisHolder.current = null;
+    };
+  }, [lenis]);
+  useEffect(() => {
+    if (!lenis) return;
+    if (locked) lenis.stop();
+    else lenis.start();
+  }, [lenis, locked]);
   return null;
+}
+
+function useFontsReady() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let done = false;
+    const finish = () => !done && ((done = true), setReady(true));
+    Promise.all([
+      document.fonts.load('850 100px "Archivo Variable"'),
+      document.fonts.load('italic 400 64px "Instrument Serif"'),
+      document.fonts.load('500 12px "Martian Mono Variable"'),
+    ]).then(finish, finish);
+    const t = setTimeout(finish, 2500);
+    return () => clearTimeout(t);
+  }, []);
+  return ready;
+}
+
+export function AppLayout() {
+  const location = useLocation();
+  const info = routeInfo(location.pathname);
+  const [menu, setMenu] = useState(false);
+  const fonts = useFontsReady();
+  useEffect(() => {
+    setMenu(false);
+    const s = useScene.getState();
+    s.setMode(info.mode);
+    s.warp();
+  }, [info.key, info.mode]);
+  return (
+    <ReactLenis root options={{ autoRaf: false, lerp: 0.11, wheelMultiplier: 0.95 }}>
+      <LenisBridge locked={menu} />
+      {fonts && (
+        <Suspense fallback={null}>
+          <Stage />
+        </Suspense>
+      )}
+      <div className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(ellipse_at_center,transparent_35%,rgba(8,8,10,.75)_100%)]" />
+      <div className="relative z-[2] min-h-screen pb-10">
+        <AnimatePresence mode="wait">
+          <Page key={info.key} title={info.title} index={info.index}>
+            <FrozenOutlet />
+          </Page>
+        </AnimatePresence>
+      </div>
+      <TopBar menuOpen={menu} onMenu={() => setMenu((m) => !m)} />
+      <MenuOverlay open={menu} onClose={() => setMenu(false)} />
+      <Ticker />
+      <AuthModal />
+      <BigWinOverlay />
+      {fonts && (
+        <Suspense fallback={null}>
+          <FxCanvas />
+        </Suspense>
+      )}
+      <Cursor />
+      <div className="grain pointer-events-none fixed inset-0 z-[250]" />
+      <Toaster position="bottom-right" offset={48} toastOptions={{ unstyled: false, className: 'zg-toast' }} />
+    </ReactLenis>
+  );
 }
 
 export function PageLoader() {
   return (
     <div className="grid min-h-[60vh] place-items-center">
-      <motion.div
-        className="h-14 w-14 rounded-2xl bg-[linear-gradient(135deg,#ff2bd6,#8b5cf6,#22d3ee)] shadow-[0_0_40px_#ff2bd6]"
-        animate={{ rotateX: [0, 180, 180, 0], rotateY: [0, 0, 180, 180] }}
-        transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-        style={{ transformPerspective: 400 }}
-      />
+      <div className="label flex items-center gap-3 text-paper/40">
+        <span className="h-2 w-2 animate-blink bg-acid" /> Loading
+      </div>
     </div>
-  );
-}
-
-export function AppLayout() {
-  const location = useLocation();
-  return (
-    <ReactLenis root options={{ lerp: 0.12, wheelMultiplier: 1, smoothWheel: true }}>
-      <ClickSpark sparkColor={['#ff2bd6', '#22d3ee', '#ffd34d']} sparkCount={10} sparkRadius={26} sparkSize={9} duration={450} shape="line">
-        <div className="grain flex min-h-screen">
-          <Background />
-          <ScrollTop />
-          <Sidebar />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <Topbar />
-            <main className="flex-1 px-3 pb-28 pt-5 md:px-6 lg:pb-10">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={location.pathname.split('/').slice(0, 3).join('/')}
-                  initial={{ opacity: 0, y: 24, filter: 'blur(8px)' }}
-                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                  exit={{ opacity: 0, y: -16, filter: 'blur(6px)' }}
-                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                  className="mx-auto w-full max-w-[1400px]"
-                >
-                  <Suspense fallback={<PageLoader />}>
-                    <Outlet />
-                  </Suspense>
-                </motion.div>
-              </AnimatePresence>
-            </main>
-          </div>
-          <MobileNav />
-        </div>
-      </ClickSpark>
-      <AuthModal />
-      <BigWinOverlay />
-      <Toaster theme="dark" position="top-center" richColors toastOptions={{ className: '!rounded-2xl !font-sans' }} />
-    </ReactLenis>
   );
 }

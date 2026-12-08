@@ -1,75 +1,86 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { api } from '@/lib/api';
-import { gameEmoji, gameLabel } from '@/lib/games';
-import { fmt, fmtMult } from '@/lib/utils';
+import { gameLabel } from '@/lib/games';
+import { cn, fmt, fmtMult } from '@/lib/utils';
+import { GameIcon } from '@/components/ui/Icons';
 import { CoinIcon } from '@/components/ui/Coins';
-import { TiltCard } from '@/components/ui/TiltCard';
-import GradientText from '@/components/reactbits/GradientText/GradientText';
+import { StretchText } from '@/components/home/StretchText';
+import { ObjectView } from '@/three/ObjectView';
+import type { ModelKind } from '@/three/models';
 
 type Board = {
   rich: { username: string; balance: number }[];
   wins: { username: string; game: string; multiplier: number; payout: number; amount: number }[];
 };
-const medal = ['🥇', '🥈', '🥉'];
-const podium = ['from-[#ffd34d] to-[#f59e0b]', 'from-[#e5e7eb] to-[#9ca3af]', 'from-[#fdba74] to-[#c2410c]'];
+
+const PODIUM: { idx: number; h: string; model: ModelKind; label: string }[] = [
+  { idx: 1, h: 'h-[300px]', model: 'chips', label: 'Silver' },
+  { idx: 0, h: 'h-[380px]', model: 'z', label: 'Gold' },
+  { idx: 2, h: 'h-[250px]', model: 'coinflip', label: 'Bronze' },
+];
 
 export default function Leaderboard() {
   const [b, setB] = useState<Board | null>(null);
+  const [hover, setHover] = useState(-1);
   useEffect(() => {
     api<Board>('/leaderboard').then(setB);
   }, []);
-  const top = b?.rich.slice(0, 3) ?? [];
-  const order = [1, 0, 2];
   return (
-    <div className="space-y-10">
-      <div className="text-center">
-        <GradientText className="font-display text-5xl font-black md:text-7xl" colors={['#ffd34d', '#ff2bd6', '#22d3ee', '#ffd34d']}>Leaderboard</GradientText>
-        <p className="mt-2 text-white/50">The richest players and the wildest wins.</p>
+    <div className="mx-auto max-w-[1500px] px-3 pt-6 md:px-8">
+      <div className="label flex justify-between border-b border-paper/10 pb-3 text-paper/40">
+        <span>(R) Ranking</span>
+        <span>updated live</span>
       </div>
-      <div className="mx-auto flex max-w-3xl items-end justify-center gap-3 md:gap-6">
-        {order.map((idx, k) => {
-          const p = top[idx];
-          if (!p) return <div key={k} className="flex-1" />;
-          const h = idx === 0 ? 'h-56' : idx === 1 ? 'h-44' : 'h-36';
+      <h1 className="mt-6 text-[clamp(4.5rem,14vw,13rem)] leading-none">
+        <StretchText text="The board." delay={0.25} />
+      </h1>
+
+      <div className="mt-10 grid grid-cols-3 items-end gap-2 md:gap-4">
+        {PODIUM.map(({ idx, h, model, label }, k) => {
+          const p = b?.rich[idx];
           return (
-            <motion.div key={p.username} className="flex-1" initial={{ y: 120, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.15 * k, type: 'spring', stiffness: 120, damping: 14 }}>
-              <div className="mb-3 text-center">
-                <motion.div animate={{ y: [0, -8, 0] }} transition={{ duration: 2.4, repeat: Infinity, delay: k * 0.3 }} className="text-5xl">{medal[idx]}</motion.div>
-                <div className="mt-1 truncate font-display font-bold">{p.username}</div>
-                <div className="flex items-center justify-center gap-1 font-mono text-sm text-neon-gold">{fmt(p.balance)} <CoinIcon className="h-4 w-4" /></div>
+            <motion.div key={idx} initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.3 + k * 0.12, duration: 0.9, ease: [0.16, 1, 0.3, 1] }} onMouseEnter={() => setHover(idx)} onMouseLeave={() => setHover(-1)}>
+              <div className="relative h-40 md:h-56">
+                <ObjectView kind={model} active={hover === idx} className="absolute inset-0" distance={idx === 0 ? 4.6 : 5.4} />
               </div>
-              <TiltCard className={`${h} rounded-t-3xl`} max={8}>
-                <div className={`absolute inset-0 rounded-t-3xl bg-gradient-to-b ${podium[idx]} opacity-90 shadow-[0_0_60px_-10px_#ffd34d]`} />
-                <div className="absolute inset-0 grid place-items-center font-display text-6xl font-black text-black/30" style={{ transform: 'translateZ(30px)' }}>{idx + 1}</div>
-              </TiltCard>
+              <div className={cn('relative flex flex-col justify-between border border-paper/12 p-3 md:p-5', h, idx === 0 ? 'bg-acid text-ink-0' : 'bg-ink-1/90')}>
+                <div className="label flex justify-between opacity-60"><span>({label})</span><span>#{idx + 1}</span></div>
+                <div>
+                  <div className={cn('display text-[clamp(5rem,12vw,11rem)] leading-[0.8]', idx === 0 ? 'text-ink-0' : 'text-outline')}>{idx + 1}</div>
+                  <div className="mt-3 truncate text-lg font-semibold md:text-2xl">{p?.username ?? '—'}</div>
+                  <div className="num mt-1 flex items-center gap-1.5 text-sm">{p ? fmt(p.balance) : '0.00'} <CoinIcon /></div>
+                </div>
+              </div>
             </motion.div>
           );
         })}
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="glass rounded-3xl p-5">
-          <h3 className="mb-4 font-display text-sm font-bold uppercase tracking-widest">💰 Richest</h3>
+
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">
+        <div className="panel rounded-[4px]">
+          <div className="label border-b border-paper/10 px-4 py-3 text-paper/60">Richest players</div>
           {b?.rich.map((r, i) => (
-            <motion.div key={r.username} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04 }} className="flex items-center gap-3 border-t border-white/[.04] py-2.5 first:border-0">
-              <span className="w-7 text-center font-mono text-sm text-white/40">#{i + 1}</span>
-              <span className="flex-1 font-semibold">{r.username}</span>
-              <span className="flex items-center gap-1 font-mono font-bold text-neon-gold">{fmt(r.balance)} <CoinIcon className="h-4 w-4" /></span>
+            <motion.div key={r.username} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4 + i * 0.04 }} className="group flex items-center gap-4 border-b border-paper/[.05] px-4 py-3 transition-colors hover:bg-paper hover:text-ink-0">
+              <span className="num w-8 text-[11px] opacity-40">{String(i + 1).padStart(2, '0')}</span>
+              <span className="flex-1 font-medium">{r.username}</span>
+              <span className="num flex items-center gap-1.5 font-semibold">{fmt(r.balance)} <CoinIcon /></span>
             </motion.div>
           ))}
         </div>
-        <div className="glass rounded-3xl p-5">
-          <h3 className="mb-4 font-display text-sm font-bold uppercase tracking-widest">🔥 Biggest wins</h3>
+        <div className="panel rounded-[4px]">
+          <div className="label border-b border-paper/10 px-4 py-3 text-paper/60">Biggest hits</div>
           {b?.wins.map((w, i) => (
-            <motion.div key={i} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04 }} className="flex items-center gap-3 border-t border-white/[.04] py-2.5 first:border-0">
-              <span className="text-xl">{gameEmoji(w.game)}</span>
+            <motion.div key={i} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4 + i * 0.04 }} className="flex items-center gap-4 border-b border-paper/[.05] px-4 py-3">
+              <GameIcon id={w.game} size={16} className="text-paper/50" />
               <div className="min-w-0 flex-1">
-                <div className="truncate font-semibold">{w.username}</div>
-                <div className="truncate text-xs text-white/40">{gameLabel(w.game)} · {fmtMult(w.multiplier)}</div>
+                <div className="truncate font-medium">{w.username}</div>
+                <div className="label truncate text-paper/35">{gameLabel(w.game)} · {fmtMult(w.multiplier)}</div>
               </div>
-              <span className="font-mono font-bold text-win">+{fmt(w.payout)}</span>
+              <span className="num font-semibold text-acid">+{fmt(w.payout)}</span>
             </motion.div>
           ))}
+          {!b?.wins.length && <p className="label py-12 text-center text-paper/30">No hits yet.</p>}
         </div>
       </div>
     </div>

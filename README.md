@@ -39,9 +39,18 @@ RTP slotów strojony symulacją Monte-Carlo: `node server/tools/rtp.js 200000 [s
 - Zakłady i transakcje (log wszystkich zmian salda)
 - Ustawienia: saldo startowe, daily bonus, min/max bet, baner ogłoszeń (live), włączanie/wyłączanie gier, **giveaway coinów dla wszystkich** (toast na żywo u graczy)
 
+## Design
+
+Kierunek: edytorski "house of chance" — grafitowa czerń, jeden kwaśny akcent (acid `#d4ff3a`), ember dla przegranych, hairline'y, ostre narożniki, numerowane sekcje. Zero gradientów fiolet-róż, zero glassmorphismu, zero emoji jako ikon.
+
+- **Typografia:** Archivo Variable (oś szerokości 62–125% — litery nagłówków rozciągają się pod kursorem), Instrument Serif italic na akcenty, Martian Mono na liczby/etykiety, Noto Emoji (monochromatyczny) jako baza symboli slotów — renderowanych jako SVG z gradientem i "wybitą" głębią.
+- **Jeden globalny canvas WebGL** (`src/three/Stage.tsx`) za całą stroną: nieskończone pole chromowanych monet, żetonów, kości i kart, przez które leci kamera (scroll = dolly, mysz = paralaksa + odpychanie obiektów, zmiana strony = skok "warp" z smugami). W tym samym kontekście renderują się obiekty 3D w kartach gier, menu, rankingu i scenach gier (drei `View`) — monety z lustrzaną podłogą, gemy, bomba, kurczak, rakieta, mini-plinko, koło, bębny.
+- **Drugi canvas FX** nad interfejsem: fizyczny deszcz monet 3D przy wygranych.
+- **Sloty:** bębny to prawdziwe cylindry 3D (16 ścian, nakręcenie, overshoot przy stopie, pionowy motion-blur SVG), linie wygranych rysowane na rzucie cylindra, cykliczne podświetlanie wygranych jak w automacie, kaskady dla slotów tumble.
+- **Ruch:** kurtynowe przejścia stron (slaty + tytuł), custom kursor z etykietami (PLAY/SPIN/DRAG…), przyciski z "letter roll" i magnetyzmem, przypięta pozioma sekcja Originals (GSAP ScrollTrigger), karuzela 3D slotów do przeciągania, tablice split-flap, live tape zakładów, pełnoekranowe menu z podglądem 3D, takeover big-win.
+- **Wydajność:** jeden kontekst WebGL na całą stronę, Lenis napędzany z pętli WebGL (DOM i 3D w tej samej klatce), adaptacyjny DPR (PerformanceMonitor), mniejsze pole obiektów na słabszych urządzeniach/mobile, three.js i wykresy ładowane leniwie, respektowanie `prefers-reduced-motion`.
+
 ## Stack
 
-React 19 · Vite · Tailwind v4 · **reactbits.dev** (Aurora, Galaxy, LightRays, SplitText, RotatingText, CountUp, ShinyText, GradientText, DecryptedText, BlurText, FuzzyText, SpotlightCard, StarBorder, ElectricBorder, ClickSpark…) · three.js + @react-three/fiber + drei · motion (Framer Motion) · GSAP · Lenis (smooth scroll) · canvas-confetti · NumberFlow · zustand · sonner · recharts · lucide · react-router.
+React 19 · Vite · Tailwind v4 · **reactbits.dev** (TextPressure, ScrollVelocity, SplitFlapText, DepthText, CountUp) · three.js + @react-three/fiber + drei · motion · GSAP ScrollTrigger · Lenis · NumberFlow · zustand · sonner · recharts · react-router · fontsource (self-hosted fonts).
 Backend: Express 5 + wbudowane `node:sqlite` (Node ≥ 22.13), JWT, scrypt, rate-limit, SSE (live feed zakładów, licznik online).
-
-Wydajność: code-splitting per strona, sceny WebGL pauzują się poza ekranem, DPR ograniczony, dźwięki syntezowane przez WebAudio (zero plików audio).

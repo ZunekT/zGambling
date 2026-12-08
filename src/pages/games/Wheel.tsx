@@ -6,17 +6,16 @@ import { Button } from '@/components/ui/Button';
 import { Segmented } from '@/components/ui/Segmented';
 import { api } from '@/lib/api';
 import { useStore, requireLogin } from '@/lib/store';
-import { ORIGINALS } from '@/lib/games';
 import { cn, fmt } from '@/lib/utils';
 import { sfx } from '@/lib/sound';
-import { burst } from '@/lib/fx';
+import { fx } from '@/three/fxBus';
+import { useScene } from '@/three/state';
 import { showBigWin } from '@/components/BigWin';
 
-const meta = ORIGINALS.find((g) => g.id === 'wheel')!;
 type Risk = 'low' | 'medium' | 'high';
 type Tables = Record<Risk, Record<string, number[]>>;
-const PALETTE: Record<string, string> = { '0': '#2a2350', '1.2': '#22d3ee', '1.5': '#3dffa2', '1.9': '#a3ff12', '2': '#ffd34d', '3': '#ff2bd6' };
-const colorFor = (m: number) => PALETTE[String(m)] ?? '#ff2bd6';
+const PALETTE: Record<string, string> = { '0': '#1d1d22', '1.2': '#ece8df', '1.5': '#b9d6ff', '1.9': '#e6c27a', '2': '#ff8a3d', '3': '#ff4d2d' };
+const colorFor = (m: number) => PALETTE[String(m)] ?? '#d4ff3a';
 
 function arc(cx: number, cy: number, r: number, r2: number, a0: number, a1: number) {
   const p = (a: number, rr: number) => [cx + rr * Math.sin(a), cy - rr * Math.cos(a)];
@@ -74,9 +73,12 @@ export default function Wheel() {
       });
       setLanded({ index: r.index, mult: r.multiplier, payout: r.payout });
       setBalance(r.balance);
-      if (r.multiplier >= 10) showBigWin(r.payout, r.multiplier);
-      else if (r.multiplier >= 1) { sfx.win(); burst(0.6, 0.4, 0.8); }
-      else sfx.lose();
+      if (r.multiplier >= 10) showBigWin(r.payout, r.multiplier, 'Wheel');
+      else if (r.multiplier >= 1) {
+        sfx.win();
+        fx.coins(innerWidth * 0.4, innerHeight * 0.45, 26, 1);
+        useScene.getState().flash(colorFor(r.multiplier));
+      } else sfx.lose();
     } finally {
       setBusy(false);
     }
@@ -87,45 +89,39 @@ export default function Wheel() {
   return (
     <GameShell
       id="wheel"
-      title="Wheel"
-      emoji={meta.emoji}
-      from={meta.from}
-      to={meta.to}
       info={<p>Choose risk and number of segments, then spin. The segment under the pointer decides your multiplier. High risk has a single jackpot segment worth ≈ segments × 0.99.</p>}
       controls={
         <>
           <BetInput value={amount} onChange={setAmount} disabled={busy} />
           <div>
-            <Label>Risk</Label>
+            <Label index="02">Risk</Label>
             <Segmented value={risk} onChange={setRisk} disabled={busy} options={(['low', 'medium', 'high'] as Risk[]).map((r) => ({ value: r, label: r }))} />
           </div>
           <div>
-            <Label>Segments</Label>
+            <Label index="03">Segments</Label>
             <Segmented size="sm" value={segments} onChange={setSegments} disabled={busy} options={[10, 20, 30, 40, 50].map((n) => ({ value: n, label: n }))} />
           </div>
-          <Button size="xl" className="w-full" onClick={spin} loading={busy}>
-            Spin wheel 🎡
-          </Button>
+          <Button size="xl" className="w-full" onClick={spin} loading={busy} label="Spin" data-cursor="SPIN" />
         </>
       }
     >
       <div className="flex h-full min-h-[460px] flex-col items-center justify-center gap-6 p-6">
         <div className="relative" style={{ perspective: 1100 }}>
           <motion.div initial={{ rotateX: 60, scale: 0.6, opacity: 0 }} animate={{ rotateX: 22, scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 80, damping: 14 }} className="relative preserve-3d">
-            <div className="absolute inset-[-24px] rounded-full bg-[conic-gradient(from_0deg,#ff2bd6,#8b5cf6,#22d3ee,#a3ff12,#ffd34d,#ff2bd6)] opacity-50 blur-2xl" />
+            <div className="absolute inset-[-30px] rounded-full bg-[radial-gradient(circle,rgba(212,255,58,.14),transparent_65%)]" />
             <svg viewBox={`0 0 ${S} ${S}`} className="relative h-[min(78vw,440px)] w-[min(78vw,440px)] drop-shadow-[0_30px_40px_rgba(0,0,0,.6)]">
               <defs>
                 <radialGradient id="hub" cx="40%" cy="35%">
-                  <stop offset="0%" stopColor="#fff" />
-                  <stop offset="40%" stopColor="#c4b5fd" />
-                  <stop offset="100%" stopColor="#4c1d95" />
+                  <stop offset="0%" stopColor="#ffffff" />
+                  <stop offset="45%" stopColor="#c9cbd1" />
+                  <stop offset="100%" stopColor="#3a3a44" />
                 </radialGradient>
               </defs>
-              <circle cx={C} cy={C} r={R + 14} fill="#0a0717" stroke="#ffffff22" strokeWidth={2} />
+              <circle cx={C} cy={C} r={R + 14} fill="#0b0b0d" stroke="rgba(236,232,223,.18)" strokeWidth={2} />
               {Array.from({ length: 24 }).map((_, i) => {
                 const a = (i / 24) * Math.PI * 2;
                 return (
-                  <motion.circle key={i} cx={C + (R + 7) * Math.sin(a)} cy={C - (R + 7) * Math.cos(a)} r={3} fill="#ffd34d" animate={{ opacity: busy ? [0.2, 1, 0.2] : 0.8 }} transition={{ duration: 0.5, repeat: Infinity, delay: (i % 4) * 0.12 }} />
+                  <motion.circle key={i} cx={C + (R + 7) * Math.sin(a)} cy={C - (R + 7) * Math.cos(a)} r={3} fill="#d4ff3a" animate={{ opacity: busy ? [0.2, 1, 0.2] : 0.5 }} transition={{ duration: 0.5, repeat: Infinity, delay: (i % 4) * 0.12 }} />
                 );
               })}
               <motion.g style={{ rotate: rot, originX: '50%', originY: '50%' }}>
@@ -139,30 +135,30 @@ export default function Wheel() {
                   />
                 ))}
               </motion.g>
-              <circle cx={C} cy={C} r={R2 - 6} fill="#0a0717" stroke="#ffffff14" />
+              <circle cx={C} cy={C} r={R2 - 6} fill="#0b0b0d" stroke="rgba(236,232,223,.08)" />
               <circle cx={C} cy={C} r={58} fill="url(#hub)" />
-              <text x={C} y={C + 10} textAnchor="middle" className="font-display" fontSize={30} fontWeight={900} fill="#1e1b4b">
+              <text x={C} y={C + 11} textAnchor="middle" fontFamily="Archivo Variable" fontSize={32} fontWeight={850} style={{ fontStretch: '62%' }} fill="#08080a">
                 {landed ? `${landed.mult}×` : 'z'}
               </text>
             </svg>
             {/* pointer */}
             <div className="absolute left-1/2 top-[-6px] -translate-x-1/2">
               <motion.div animate={busy ? { rotate: [-10, 6, -10] } : { rotate: 0 }} transition={{ duration: 0.12, repeat: busy ? Infinity : 0 }} style={{ transformOrigin: 'top center' }}>
-                <div className="h-0 w-0 border-x-[16px] border-t-[30px] border-x-transparent border-t-white drop-shadow-[0_0_12px_#ff2bd6]" />
+                <div className="h-0 w-0 border-x-[15px] border-t-[30px] border-x-transparent border-t-acid drop-shadow-[0_6px_8px_rgba(0,0,0,.8)]" />
               </motion.div>
             </div>
           </motion.div>
         </div>
         <div className="flex flex-wrap justify-center gap-2">
           {legend.map(([m, n]) => (
-            <div key={m} className={cn('flex items-center gap-2 rounded-xl px-3 py-1.5 ring-1 ring-white/10', landed?.mult === m ? 'bg-white/15' : 'bg-white/5')}>
-              <span className="h-3 w-3 rounded-full" style={{ background: colorFor(m), boxShadow: `0 0 8px ${colorFor(m)}` }} />
-              <span className="font-mono text-sm font-bold">{m.toFixed(2)}×</span>
-              <span className="text-xs text-white/40">{((n / segments) * 100).toFixed(0)}%</span>
+            <div key={m} className={cn('flex items-center gap-2 border px-3 py-1.5 transition-colors', landed?.mult === m ? 'border-paper bg-paper text-ink-0' : 'border-paper/10')}>
+              <span className="h-2.5 w-2.5" style={{ background: colorFor(m) }} />
+              <span className="num text-[12px] font-semibold">{m.toFixed(2)}×</span>
+              <span className="label opacity-50">{((n / segments) * 100).toFixed(0)}%</span>
             </div>
           ))}
         </div>
-        {landed && <div className={cn('font-display text-2xl font-black', landed.mult >= 1 ? 'text-win' : 'text-white/40')}>{landed.mult >= 1 ? `+${fmt(landed.payout)}` : 'No win'}</div>}
+        {landed && <div className={cn('display text-5xl', landed.mult >= 1 ? 'text-acid' : 'text-paper/35')}>{landed.mult >= 1 ? `+${fmt(landed.payout)}` : 'No win'}</div>}
       </div>
     </GameShell>
   );

@@ -20,25 +20,29 @@ const Leaderboard = lazy(() => import('./pages/Leaderboard'));
 const Admin = lazy(() => import('./pages/admin/Admin'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
+import { Suspense } from 'react';
+import { PageLoader } from './components/layout/AppLayout';
+const S = ({ children }: { children: React.ReactNode }) => <Suspense fallback={<PageLoader />}>{children}</Suspense>;
+
 const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
-      { path: '/', element: <Home /> },
-      { path: '/slots', element: <SlotsLobby /> },
-      { path: '/slots/:id', element: <SlotGame /> },
-      { path: '/coinflip', element: <Coinflip /> },
-      { path: '/dice', element: <Dice /> },
-      { path: '/limbo', element: <Limbo /> },
-      { path: '/mines', element: <Mines /> },
-      { path: '/diamonds', element: <Diamonds /> },
-      { path: '/crossing', element: <Crossing /> },
-      { path: '/plinko', element: <Plinko /> },
-      { path: '/wheel', element: <Wheel /> },
-      { path: '/profile', element: <Profile /> },
-      { path: '/leaderboard', element: <Leaderboard /> },
-      { path: '/admin/*', element: <Admin /> },
-      { path: '*', element: <NotFound /> },
+      { path: '/', element: <S><Home /></S> },
+      { path: '/slots', element: <S><SlotsLobby /></S> },
+      { path: '/slots/:id', element: <S><SlotGame /></S> },
+      { path: '/coinflip', element: <S><Coinflip /></S> },
+      { path: '/dice', element: <S><Dice /></S> },
+      { path: '/limbo', element: <S><Limbo /></S> },
+      { path: '/mines', element: <S><Mines /></S> },
+      { path: '/diamonds', element: <S><Diamonds /></S> },
+      { path: '/crossing', element: <S><Crossing /></S> },
+      { path: '/plinko', element: <S><Plinko /></S> },
+      { path: '/wheel', element: <S><Wheel /></S> },
+      { path: '/profile', element: <S><Profile /></S> },
+      { path: '/leaderboard', element: <S><Leaderboard /></S> },
+      { path: '/admin/*', element: <S><Admin /></S> },
+      { path: '*', element: <S><NotFound /></S> },
     ],
   },
 ]);
