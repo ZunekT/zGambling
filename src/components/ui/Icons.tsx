@@ -1,7 +1,14 @@
-import type { SVGProps } from 'react';
+import type { JSX } from 'react';
+import { iconBase, type IconProps } from './iconBase';
 
-type P = SVGProps<SVGSVGElement> & { size?: number };
-const base = (size = 20, p: P) => ({ width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, ...p });
+type P = IconProps;
+const base = iconBase;
+
+/** Game icons that live in their own files: src/components/ui/icons/<game-id>.tsx (default export). */
+const extraModules = import.meta.glob('./icons/*.tsx', { eager: true }) as Record<string, { default: (p: IconProps) => JSX.Element }>;
+const EXTRA_ICONS: Record<string, (p: IconProps) => JSX.Element> = Object.fromEntries(
+  Object.entries(extraModules).map(([file, m]) => [file.slice('./icons/'.length, -'.tsx'.length), m.default]),
+);
 
 export const Icon = {
   coinflip: ({ size, ...p }: P) => (
@@ -165,6 +172,6 @@ export const Icon = {
 export type IconName = keyof typeof Icon;
 export function GameIcon({ id, size = 20, className }: { id: string; size?: number; className?: string }) {
   const key = (id.startsWith('slot:') ? 'slots' : id) as IconName;
-  const C = Icon[key] ?? Icon.slots;
+  const C = Icon[key] ?? EXTRA_ICONS[id] ?? Icon.slots;
   return <C size={size} className={className} />;
 }

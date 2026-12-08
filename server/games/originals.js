@@ -269,6 +269,22 @@ const LABELS = {
 };
 for (const [k, v] of Object.entries(LABELS)) registerLabel(k, v);
 
+// classic table games keep their classic edges (used for rakeback)
+import { registerEdge } from '../bank.js';
+for (const [k, e] of Object.entries({ roulette: 0.027, sicbo: 0.028, baccarat: 0.012, blackjack: 0.006, videopoker: 0.005 })) registerEdge(k, e);
+
+// ---------------- extra games: every server/games/extra/<id>.js default-exports register(router)
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const extraDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'extra');
+if (fs.existsSync(extraDir)) {
+  for (const f of fs.readdirSync(extraDir).filter((f) => f.endsWith('.js') && !f.startsWith('_')).sort()) {
+    const mod = await import(pathToFileURL(path.join(extraDir, f)).href);
+    if (typeof mod.default === 'function') mod.default(originals);
+  }
+}
+
 import { db } from '../db.js';
 const balStmt = db.prepare('SELECT balance FROM users WHERE id = ?');
 function balanceOf(id) {

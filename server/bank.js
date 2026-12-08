@@ -56,6 +56,11 @@ export function debitStake(userId, cents) {
 
 const LABELS = {};
 export const registerLabel = (game, label) => (LABELS[game] = label);
+
+/** House edge per game (1 - RTP). Rakeback is a share of the edge on every wager. Slots register theirs from their RTP. */
+const EDGES = {};
+export const registerEdge = (game, edge) => (EDGES[game] = edge);
+export const edgeOf = (game) => EDGES[game] ?? (game.startsWith('slot:') ? 0.035 : 0.01);
 const labelOf = (game) => LABELS[game] ?? (game.startsWith('slot:') ? game.slice(5).split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') : game);
 
 /** Records a finished bet (stake already debited), credits payout, handles level-ups and broadcasts. */

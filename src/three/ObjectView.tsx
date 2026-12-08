@@ -2,7 +2,7 @@ import { PerspectiveCamera, View } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useRef } from 'react';
 import { useStudioEnv } from './env';
-import { MODELS, type ModelKind } from './registry';
+import { modelFor, type ModelKind } from './registry';
 
 export function ViewLights({ intensity = 1 }: { intensity?: number }) {
   const env = useStudioEnv();
@@ -34,7 +34,7 @@ export function ObjectView({
 }) {
   const ref = useRef(active);
   ref.current = active;
-  const Model = MODELS[kind];
+  const Model = modelFor(kind);
   return (
     <View className={className} index={2}>
       <PerspectiveCamera makeDefault position={[0, y, distance]} fov={fov} />
