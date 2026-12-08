@@ -1,0 +1,47 @@
+# zGambling in Docker: one container with the API and the built site; the SQLite database lives in a named volume.
+#
+#   docker compose up -d --build
+#       → http://<server-ip>:3001
+#
+#   DOMAIN=casino.example.com docker compose --profile https up -d --build
+#       → https://casino.example.com (Caddy in front, automatic Let's Encrypt certificate;
+#         ports 80 and 443 must be free and the domain's A record must point at this server)
+#
+# Settings can also go in a .env file next to this one (see deploy/env.example).
+services:
+  app:
+    build: .
+    image: zgambling:latest
+    restart: unless-stopped
+    environment:
+      # How many reverse proxies sit in front (for real client IPs in rate limiting).
+      # 1 when behind Caddy/nginx; set 0 if the port is exposed directly to the internet.
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      # Optional: fixed secret for login tokens. If empty, one is generated and stored in the database.
+      JWT_SECRET: ${JWT_SECRET:-}
+    ports:
+      # Use APP_PORT=127.0.0.1:3001 to reach it only through a reverse proxy on the same machine.
+      - "${APP_PORT:-3001}:3001"
+    volumes:
+      - data:/data
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  data:
+  caddy-data:
+  caddy-config:

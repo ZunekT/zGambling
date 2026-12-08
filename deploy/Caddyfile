@@ -1,0 +1,6 @@
+{$DOMAIN} {
+	# compress everything except the live event stream (SSE must flush immediately)
+	@compress not path /api/live
+	encode @compress zstd gzip
+	reverse_proxy app:3001
+}

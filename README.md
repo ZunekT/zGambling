@@ -19,6 +19,25 @@ npm start          # http://localhost:3001
 
 **Pierwsze zarejestrowane konto automatycznie dostaje rolę admina.**
 
+### Docker (VPS)
+
+Wymaga tylko Dockera z pluginem compose (`curl -fsSL https://get.docker.com | sh`).
+
+```bash
+git clone https://github.com/ZunekT/zGambling.git zgambling
+cd zgambling
+docker compose up -d --build          # → http://IP-serwera:3001
+```
+
+- Baza SQLite leży w wolumenie `zgambling_data` (przetrwa restart, aktualizację i przebudowę obrazu).
+- Aktualizacja: `git pull && docker compose up -d --build`.
+- Logi: `docker compose logs -f app` · stop: `docker compose down` (dane zostają; `down -v` je kasuje).
+- Ustawienia w pliku `.env` obok `docker-compose.yml` (wzór: `deploy/env.example`): port (`APP_PORT`), `TRUST_PROXY`, `JWT_SECRET`, `DOMAIN`.
+- **Domena + HTTPS (Caddy, automatyczny certyfikat):** rekord A domeny na IP serwera, wolne porty 80/443, potem
+  `DOMAIN=casino.example.com docker compose --profile https up -d --build`.
+- Jeśli na serwerze działa już nginx: `APP_PORT=127.0.0.1:3001 docker compose up -d --build` i konfiguracja z `deploy/nginx.conf` (+ `certbot --nginx`).
+- Backup bazy: `docker compose cp app:/data ./backup-data`.
+
 Zmienne środowiskowe (opcjonalne): `PORT` (3001), `DATA_DIR` (./data — plik SQLite), `JWT_SECRET` (domyślnie generowany i zapisywany w bazie).
 
 ## Gry (50)
