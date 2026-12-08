@@ -57,7 +57,7 @@ export default function SlotsLobby() {
     <div>
       <section className="mx-auto max-w-[1680px] px-4 pt-8 md:px-8">
         <div className="label flex justify-between text-paper/40">
-          <span>(02) Slot machines</span>
+          <span>(03) Slot machines</span>
           <span>{slots?.length ?? 24} cabinets · RTP ≈ 96.5%</span>
         </div>
         <div className="mt-6 grid items-end gap-6 lg:grid-cols-12">

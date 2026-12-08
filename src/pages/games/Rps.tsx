@@ -18,7 +18,14 @@ const NAMES = ['Rock', 'Paper', 'Scissors'];
 function Hand({ h, size = 120, color = '#ece8df' }: { h: number; size?: number; color?: string }) {
   return (
     <svg viewBox="0 0 100 100" width={size} height={size}>
-      {h === 0 && <path d="M22 60c-4-18 6-34 24-36 14-2 20 4 28 2 10-2 16 8 12 20-2 8-2 18-12 24-14 8-46 8-52-10z" fill={color} />}
+      {h === 0 && (
+        <g>
+          <rect x="22" y="26" width="58" height="50" rx="15" fill={color} />
+          <path d="M36 27v17M50 27v17M64 27v17" stroke="#08080a" strokeOpacity=".28" strokeWidth="3" strokeLinecap="round" />
+          <path d="M22 50c-8 1-11 9-7 15 4 6 15 7 23 2l6-4" fill={color} stroke="#08080a" strokeOpacity=".28" strokeWidth="3" strokeLinejoin="round" />
+          <path d="M40 76v10h34V76" fill={color} />
+        </g>
+      )}
       {h === 1 && (
         <g>
           <rect x="22" y="14" width="56" height="72" rx="4" fill={color} />

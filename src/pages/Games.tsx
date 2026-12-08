@@ -59,18 +59,20 @@ function OriginalTile({ g, closed }: { g: GameMeta; closed: boolean }) {
       data-cursor="PLAY"
       onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(true)}
       onPointerLeave={() => setHover(false)}
-      className="group relative flex aspect-[3/4] flex-col overflow-hidden rounded-[3px] border border-paper/12 bg-ink-1 transition-colors duration-500 hover:border-acid/70"
+      className="group relative flex aspect-[3/4] flex-col overflow-hidden rounded-[3px] border border-paper/12 transition-colors duration-500 hover:border-acid/70"
     >
+      {/* the 3D view is drawn by the shared canvas *behind* the page, so the resting background must step aside for it */}
+      {three && <ObjectView kind={g.model} active={hover} bg="#0d0d10" className="absolute inset-0" distance={5.2} y={-0.25} />}
+      <motion.div className="absolute inset-0 bg-ink-1" initial={false} animate={{ opacity: three ? 0 : 1 }} transition={{ duration: 0.45 }} />
+      <div className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(80% 60% at 50% 42%, ${g.accent}1f, transparent 70%)` }} />
       <div className="label relative z-10 flex items-center justify-between px-3 pt-3 text-paper/45">
         <span className="rounded-[2px] bg-ink-0/70 px-1.5 py-0.5 text-paper/80">O—{g.index}</span>
         <FavButton id={g.id} />
       </div>
-      <div className="absolute inset-0" style={{ background: `radial-gradient(80% 60% at 50% 42%, ${g.accent}1f, transparent 70%)` }} />
       <div className="relative flex-1">
         <motion.div animate={{ opacity: three ? 0 : 1, scale: hover ? 0.9 : 1 }} transition={{ duration: 0.4 }} className="absolute inset-0 grid place-items-center" style={{ color: g.accent }}>
-          <GameIcon id={g.id} size={84} className="opacity-80 [stroke-width:0.9]" />
+          <GameIcon id={g.id} size={84} className="opacity-80 [stroke-width:0.9] max-sm:h-12 max-sm:w-12" />
         </motion.div>
-        {three && <ObjectView kind={g.model} active={hover} className="absolute inset-0" distance={5.2} />}
       </div>
       <div className="relative z-10 bg-gradient-to-t from-ink-0 via-ink-0/85 to-transparent p-3 pt-8">
         <div className="label flex items-center gap-2 text-paper/45">
@@ -79,10 +81,10 @@ function OriginalTile({ g, closed }: { g: GameMeta; closed: boolean }) {
           {closed && <span className="rounded-[2px] bg-ember/20 px-1 text-ember">closed</span>}
         </div>
         <div className="display mt-1 text-[clamp(1.9rem,2.6vw,2.6rem)] leading-[0.86] transition-[font-stretch] duration-700 ease-[cubic-bezier(.16,1,.3,1)] group-hover:[font-stretch:84%]">{g.name}</div>
-        <p className="serif mt-1 line-clamp-2 text-[15px] leading-tight text-paper/55">{g.tagline}</p>
-        <div className="label mt-2 flex justify-between border-t border-paper/15 pt-2 text-paper/45">
-          <span>RTP {g.rtp ?? '99%'}</span>
-          <span>Max {g.max}</span>
+        <p className="serif mt-1 line-clamp-2 text-[15px] leading-tight text-paper/55 max-sm:hidden">{g.tagline}</p>
+        <div className="label mt-2 flex justify-between gap-2 border-t border-paper/15 pt-2 text-paper/45">
+          <span className="max-sm:hidden">RTP {g.rtp ?? '99%'}</span>
+          <span className="truncate">Max {g.max}</span>
         </div>
       </div>
     </Link>

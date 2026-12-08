@@ -13,6 +13,7 @@ import { LevelUpLayer } from '../LevelUp';
 import { ChatDrawer } from './ChatDrawer';
 import { lenisHolder, stageClock, useScene, type WorldMode } from '@/three/state';
 import { ORIGINALS } from '@/lib/games';
+import { cn } from '@/lib/utils';
 
 const Stage = lazy(() => import('@/three/Stage'));
 const FxCanvas = lazy(() => import('@/three/Fx'));
@@ -146,7 +147,8 @@ export function AppLayout() {
         </Suspense>
       )}
       <div className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(ellipse_at_center,transparent_35%,rgba(8,8,10,.75)_100%)]" />
-      <div className="relative z-[2] min-h-screen pb-10">
+      {/* while the menu is open the page steps back so the menu's 3D preview reads cleanly over the world */}
+      <div className={cn('relative z-[2] min-h-screen pb-10 transition-opacity duration-500', menu && 'pointer-events-none opacity-0')}>
         <AnimatePresence mode="wait">
           <Page key={info.key} title={info.title} index={info.index}>
             <FrozenOutlet />

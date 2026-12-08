@@ -233,9 +233,10 @@ function TableIndex() {
           animate={{ opacity: cur ? 1 : 0, scale: cur ? 1 : 0.6, rotate: cur ? -4 : 0 }}
           transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
         >
-          <div className="absolute inset-0 rounded-[4px] border border-ink-0/20 bg-ink-1 shadow-[0_30px_70px_-20px_rgba(0,0,0,.8)]" />
-          {cur && <ObjectView kind={cur.model} active bg="#0d0d10" className="absolute inset-[6px]" distance={5.2} />}
-          <div className="label absolute inset-x-0 bottom-2 text-center text-paper/50">{cur?.name}</div>
+          {/* no opaque fill here: the 3D view is painted by the shared canvas behind the page */}
+          {cur && <ObjectView kind={cur.model} active bg="#0d0d10" className="absolute inset-0" distance={5.2} />}
+          <div className="absolute inset-0 border border-paper/20 shadow-[0_30px_70px_-20px_rgba(0,0,0,.8)]" />
+          <div className="label absolute inset-x-0 bottom-0 bg-acid py-1 text-center font-bold text-ink-0">{cur?.name}</div>
         </motion.div>
       )}
     </section>

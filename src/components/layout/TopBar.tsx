@@ -44,7 +44,7 @@ function LevelBadge() {
         </svg>
         <span className="num text-[11px] font-bold">{info.level}</span>
       </span>
-      <span className="label hidden text-paper/60 xl:block">{info.tier}</span>
+      <span className="label hidden whitespace-nowrap text-paper/60 2xl:block">{info.tier}</span>
       <AnimatePresence>
         {tip && (
           <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} className="absolute right-0 top-full z-50 mt-2 w-60 rounded-[3px] border border-paper/15 bg-ink-1 p-3">
@@ -99,7 +99,7 @@ function Bonus() {
     >
       {ready && <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-gold/25 to-transparent transition-transform duration-1000 group-hover:translate-x-full" />}
       <Icon.gift size={15} />
-      <span className="label">{ready ? 'Claim bonus' : `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`}</span>
+      <span className="label whitespace-nowrap">{ready ? 'Claim bonus' : `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`}</span>
     </button>
   );
 }
@@ -193,7 +193,7 @@ export function TopBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boo
             })}
           </nav>
           <div className="flex-1" />
-          <div className="label hidden items-center gap-2 text-paper/45 xl:flex">
+          <div className="label hidden items-center gap-2 whitespace-nowrap text-paper/45 2xl:flex">
             <span className="h-1.5 w-1.5 animate-blink rounded-full bg-acid" />
             {online} online
           </div>
