@@ -4,6 +4,7 @@ import { db, getSettings } from '../db.js';
 import { hashPassword, verifyPassword, signToken, publicUser, HttpError, requireAuth } from '../auth.js';
 import { newSeed, newClientSeed } from '../fair.js';
 import { toCents } from '../bank.js';
+import { applyReferral } from '../rewards.js';
 
 export const authRoutes = Router();
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 40, standardHeaders: true, legacyHeaders: false });
@@ -21,8 +22,10 @@ authRoutes.post('/register', limiter, (req, res) => {
       'INSERT INTO users(username, pass_hash, role, balance, created_at, server_seed, client_seed) VALUES(?,?,?,?,?,?,?)'
     )
     .run(username, hashPassword(password), isFirst ? 'admin' : 'user', toCents(s.startingBalance), Date.now(), newSeed(), newClientSeed());
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(r.lastInsertRowid);
-  res.json({ token: signToken(user), user: publicUser(user) });
+  const id = Number(r.lastInsertRowid);
+  const referralBonus = req.body.ref ? applyReferral(id, req.body.ref) : 0;
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  res.json({ token: signToken(user), user: publicUser(user), referralBonus });
 });
 
 authRoutes.post('/login', limiter, (req, res) => {

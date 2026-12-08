@@ -4,6 +4,7 @@ import { requireAdmin, HttpError, publicUser, hashPassword } from '../auth.js';
 import { toCents, fromCents } from '../bank.js';
 import { announce, broadcast } from '../live.js';
 import { systemChat } from '../chat.js';
+import { listPromos, createPromo, deletePromo, startRain, setJackpot, jackpotSummary, forgetUser } from '../rewards.js';
 
 export const adminRoutes = Router();
 adminRoutes.use(requireAdmin);
@@ -124,6 +125,7 @@ adminRoutes.delete('/users/:id', (req, res) => {
   if (Number(req.params.id) === req.user.id) throw new HttpError(400, "You can't delete yourself");
   const r = db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
   if (!r.changes) throw new HttpError(404, 'User not found');
+  forgetUser(Number(req.params.id));
   res.json({ ok: true });
 });
 
@@ -176,10 +178,36 @@ adminRoutes.put('/settings', (req, res) => {
   if (patch.minBet !== undefined && patch.minBet < 0.01) throw new HttpError(400, 'minBet must be ≥ 0.01');
   if (b.announcement !== undefined) patch.announcement = String(b.announcement).slice(0, 300);
   if (Array.isArray(b.disabledGames)) patch.disabledGames = b.disabledGames.map(String).slice(0, 80);
-  if (b.chatEnabled !== undefined) patch.chatEnabled = !!b.chatEnabled;
-  if (b.levelRewards !== undefined) patch.levelRewards = !!b.levelRewards;
+  for (const k of ['chatEnabled', 'levelRewards', 'rakebackEnabled', 'reloadsEnabled', 'missionsEnabled', 'jackpotEnabled', 'raceEnabled', 'tipsEnabled', 'rainEnabled', 'autoRain', 'referralsEnabled']) {
+    if (b[k] !== undefined) patch[k] = !!b[k];
+  }
+  for (const [k, lo, hi] of [['jackpotSeed', 0, 1e9], ['jackpotRate', 0, 0.05], ['jackpotOdds', 1000, 1e12], ['racePrize', 0, 1e9], ['rainAmount', 10, 1e9], ['rainEveryMin', 5, 10080], ['referralBonus', 0, 1e9]]) {
+    if (b[k] === undefined) continue;
+    const n = Number(b[k]);
+    if (!Number.isFinite(n) || n < lo || n > hi) throw new HttpError(400, `Invalid ${k}`);
+    patch[k] = n;
+  }
   const s = setSettings(patch);
   if (patch.announcement !== undefined) announce({ text: s.announcement, kind: 'banner' });
-  broadcast('config', { minBet: s.minBet, maxBet: s.maxBet, dailyBonus: s.dailyBonus, disabledGames: s.disabledGames, chatEnabled: s.chatEnabled });
+  broadcast('config', {
+    minBet: s.minBet, maxBet: s.maxBet, dailyBonus: s.dailyBonus, disabledGames: s.disabledGames, chatEnabled: s.chatEnabled,
+    features: { rakeback: s.rakebackEnabled, reloads: s.reloadsEnabled, missions: s.missionsEnabled, jackpot: s.jackpotEnabled, race: s.raceEnabled, tips: s.tipsEnabled, rain: s.rainEnabled, referrals: s.referralsEnabled },
+  });
   res.json(s);
+});
+
+// ---------------- promotions: promo codes, rain, jackpot
+adminRoutes.get('/promo', (_req, res) => res.json(listPromos()));
+adminRoutes.post('/promo', (req, res) => res.json(createPromo(req.body ?? {})));
+adminRoutes.delete('/promo/:code', (req, res) => {
+  deletePromo(req.params.code);
+  res.json({ ok: true });
+});
+adminRoutes.post('/rain', (req, res) => res.json(startRain({ amountCoins: req.body.amount, by: 'House', seconds: Number(req.body.seconds) || 60 })));
+adminRoutes.get('/jackpot', (_req, res) => res.json(jackpotSummary()));
+adminRoutes.post('/jackpot', (req, res) => {
+  const n = Number(req.body.amount);
+  if (!Number.isFinite(n) || n < 0) throw new HttpError(400, 'Invalid amount');
+  setJackpot(n);
+  res.json(jackpotSummary());
 });

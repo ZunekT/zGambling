@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { db, getSecret } from './db.js';
 import { levelInfo } from './levels.js';
+import { rankInfo } from './vip.js';
 
 const SECRET = getSecret();
 
@@ -28,6 +29,16 @@ export class HttpError extends Error {
 }
 
 const getUser = db.prepare('SELECT * FROM users WHERE id = ?');
+
+/** User id from a token, or null (used by the live stream, which can't send headers). */
+export function userIdFromToken(token) {
+  try {
+    const { uid } = jwt.verify(token, SECRET);
+    return getUser.get(uid) ? uid : null;
+  } catch {
+    return null;
+  }
+}
 
 export function requireAuth(req, _res, next) {
   const h = req.headers.authorization || '';
@@ -65,4 +76,7 @@ export const publicUser = (u) => ({
   betsCount: u.bets_count,
   mutedUntil: u.muted_until ?? 0,
   ...levelInfo(u.total_wagered),
+  rank: rankInfo(u.total_wagered),
+  rakeback: Math.floor(u.rakeback ?? 0) / 100,
+  bio: u.bio ?? '',
 });

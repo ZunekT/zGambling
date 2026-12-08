@@ -4,6 +4,7 @@ import { HttpError } from './auth.js';
 import { pushBet } from './live.js';
 import { levelFor, rewardFor } from './levels.js';
 import { systemChat } from './chat.js';
+import { onBet, assertCanBet } from './rewards.js';
 
 export const toCents = (coins) => Math.round(Number(coins) * 100);
 export const fromCents = (c) => Math.round(c) / 100;
@@ -50,6 +51,7 @@ export function takeRng(userId) {
 }
 
 export function debitStake(userId, cents) {
+  assertCanBet(userId, cents);
   const r = debit.run(cents, userId, cents);
   if (r.changes === 0) throw new HttpError(400, 'Insufficient balance');
 }
@@ -89,7 +91,9 @@ export function finishBet(user, game, amount, multiplier, payout, nonce, details
   if (multiplier >= 50 && payout >= 5000) {
     setImmediate(() => systemChat(`${user.username} hit ${multiplier.toFixed(2)}× on ${labelOf(game)} for ${fromCents(payout).toLocaleString('en-US')} coins.`));
   }
-  return { betId: bet.id, balance: fromCents(getUser.get(user.id).balance), levelUp };
+  // VIP / rakeback / missions / achievements / jackpot
+  const rewards = onBet({ before, game, amount, payout, multiplier, nonce, details, edge: edgeOf(game) });
+  return { betId: bet.id, balance: fromCents(getUser.get(user.id).balance), levelUp, rewards };
 }
 
 /** Instant (single round-trip) bet. resolve(rng) -> { multiplier, ...details } */

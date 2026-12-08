@@ -3,6 +3,7 @@ import { db, getSettings } from './db.js';
 import { requireAuth, requireAdmin, HttpError } from './auth.js';
 import { broadcast, setChatSource } from './live.js';
 import { levelFor } from './levels.js';
+import { unlockEvent } from './rewards.js';
 
 const KEEP = 80;
 const recent = db
@@ -47,7 +48,9 @@ chatRoutes.post('/', requireAuth, (req, res) => {
   const last = lastPost.get(u.id) ?? 0;
   if (Date.now() - last < 2500 && u.role !== 'admin') throw new HttpError(429, 'Slow down a little');
   lastPost.set(u.id, Date.now());
-  res.json(post(u.id, u.username, u.role, levelFor(u.total_wagered), 'msg', text));
+  const msg = post(u.id, u.username, u.role, levelFor(u.total_wagered), 'msg', text);
+  unlockEvent(u.id, 'chatter');
+  res.json(msg);
 });
 
 chatRoutes.delete('/:id', requireAdmin, (req, res) => {

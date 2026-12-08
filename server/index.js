@@ -10,6 +10,7 @@ import { adminRoutes } from './routes/admin.js';
 import { originals } from './games/originals.js';
 import { liveHandler } from './live.js';
 import { chatRoutes } from './chat.js';
+import { rewardRoutes } from './routes/rewards.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -27,6 +28,7 @@ app.use('/api/slots', slotRoutes);
 app.use('/api/games', originals);
 app.use('/api/admin', adminRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api', rewardRoutes);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 
 // Serve the built frontend in production

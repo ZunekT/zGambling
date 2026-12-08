@@ -2,23 +2,15 @@ import { Router } from 'express';
 import { db, getSettings, tx } from '../db.js';
 import { requireAuth, HttpError, publicUser } from '../auth.js';
 import { hashSeed, newSeed } from '../fair.js';
-import { activeGame, toCents, fromCents } from '../bank.js';
+import { activeGame, fromCents } from '../bank.js';
+import { claimDaily } from '../rewards.js';
 
 export const userRoutes = Router();
 const DAY = 24 * 60 * 60 * 1000;
 
 userRoutes.post('/bonus/daily', requireAuth, (req, res) => {
-  const s = getSettings();
-  const out = tx(() => {
-    const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-    const next = u.last_bonus_at + DAY;
-    if (Date.now() < next) throw new HttpError(400, 'Bonus not ready yet');
-    const amount = toCents(s.dailyBonus);
-    db.prepare('UPDATE users SET balance = balance + ?, last_bonus_at = ? WHERE id = ?').run(amount, Date.now(), u.id);
-    db.prepare("INSERT INTO transactions(user_id, kind, amount, reason, created_at) VALUES(?, 'bonus', ?, 'Daily bonus', ?)").run(u.id, amount, Date.now());
-    return publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(u.id));
-  });
-  res.json({ user: out, amount: s.dailyBonus });
+  const amount = claimDaily(req.user.id); // scaled by VIP rank
+  res.json({ user: publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id)), amount });
 });
 
 userRoutes.get('/me/bets', requireAuth, (req, res) => {
@@ -70,7 +62,10 @@ userRoutes.post('/fair/rotate', requireAuth, (req, res) => {
 // ---- public ----
 userRoutes.get('/config', (_req, res) => {
   const s = getSettings();
-  res.json({ minBet: s.minBet, maxBet: s.maxBet, dailyBonus: s.dailyBonus, announcement: s.announcement, disabledGames: s.disabledGames, chatEnabled: s.chatEnabled });
+  res.json({
+    minBet: s.minBet, maxBet: s.maxBet, dailyBonus: s.dailyBonus, announcement: s.announcement, disabledGames: s.disabledGames, chatEnabled: s.chatEnabled,
+    features: { rakeback: s.rakebackEnabled, reloads: s.reloadsEnabled, missions: s.missionsEnabled, jackpot: s.jackpotEnabled, race: s.raceEnabled, tips: s.tipsEnabled, rain: s.rainEnabled, referrals: s.referralsEnabled },
+  });
 });
 
 userRoutes.get('/stats/games', (_req, res) => {
