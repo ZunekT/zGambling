@@ -33,8 +33,9 @@ docker compose up -d --build          # → http://IP-serwera:3001
 - Aktualizacja: `git pull && docker compose up -d --build`.
 - Logi: `docker compose logs -f app` · stop: `docker compose down` (dane zostają; `down -v` je kasuje).
 - Ustawienia w pliku `.env` obok `docker-compose.yml` (wzór: `deploy/env.example`): port (`APP_PORT`), `TRUST_PROXY`, `JWT_SECRET`, `DOMAIN`.
-- **Domena + HTTPS (Caddy, automatyczny certyfikat):** rekord A domeny na IP serwera, wolne porty 80/443, potem
-  `DOMAIN=casino.example.com docker compose --profile https up -d --build`.
+- **Domena + HTTPS (Caddy, automatyczny certyfikat):** rekord A domeny na IP serwera, wolne porty 80/443, w `.env` ustaw
+  `COMPOSE_PROFILES=https`, `DOMAIN=casino.example.com` i `APP_PORT=127.0.0.1:3001`, potem `docker compose up -d --build`.
+- Budowanie obrazu potrzebuje ok. 1 GB RAM — na VPS z 1 GB dodaj swap.
 - Jeśli na serwerze działa już nginx: `APP_PORT=127.0.0.1:3001 docker compose up -d --build` i konfiguracja z `deploy/nginx.conf` (+ `certbot --nginx`).
 - Backup bazy: `docker compose cp app:/data ./backup-data`.
 
