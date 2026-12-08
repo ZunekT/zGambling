@@ -68,6 +68,20 @@ export function CylinderReel({ cells, spinId, reel, delay, duration, cellH, cfg,
     if (drum.current) drum.current.style.transform = `translateZ(${-R}px) rotateX(${phi.get()}deg)`;
   }, [R, phi]);
 
+  // cells changed without a new spin (e.g. an expanding wild): repaint the visible faces in place
+  const cellsKey = cells.join('|');
+  useLayoutEffect(() => {
+    if (spinId !== last.current) return;
+    const vis = visibleIdx(phi.get());
+    setFaces((prev) => {
+      if (vis.every((i, r) => prev[i] === cells[r])) return prev;
+      const next = prev.slice();
+      vis.forEach((i, r) => (next[i] = cells[r]));
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cellsKey]);
+
   useLayoutEffect(() => {
     if (spinId === last.current) return;
     last.current = spinId;

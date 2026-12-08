@@ -12,6 +12,7 @@ const royals = (w = [16, 15, 14, 13], colors = ['#f472b6', '#60a5fa', '#34d399',
 ];
 const classic = (pay) => ({ 3: pay });
 const tiers = (a, b, c) => ({ 8: a, 10: b, 12: c });
+const ctiers = (a, b, c, d, e) => ({ 5: a, 7: b, 9: c, 12: d, 15: e });
 
 // The `scale` values were tuned with `node server/tools/rtp.js` so every slot lands near 96% RTP.
 export const SLOT_CONFIGS = [
@@ -190,6 +191,131 @@ export const SLOT_CONFIGS = [
       E('disk', '💾', 9, p(10, 35, 120)), E('card', '💳', 8, p(12, 45, 160)), E('lock', '🔐', 6, p(20, 70, 250)),
       E('robot', '🤖', 4, p(30, 150, 750)), E('brain', '🧠', 3.6, p(50, 250, 1500), { wild: true }),
       E('satellite', '🛰️', 2.5, { 3: 2, 4: 10, 5: 50 }, { scatter: true }),
+    ],
+  },
+
+  // ------------------------------------------------------------------ new machines
+  {
+    id: 'arcade-overdrive', name: 'Arcade Overdrive', tagline: 'Connected clusters, cascades stack the multiplier',
+    mode: 'adjacent', reels: 7, rows: 7, volatility: 'high', scale: 6.51, isNew: true, cascadeMult: true,
+    theme: { from: '#22d3ee', to: '#3b0764', accent: '#facc15', glow: '#22d3ee', pattern: 'pixels' },
+    fs: { trigger: 4, spins: 10, retrigger: 5, retriggerOn: 3 },
+    symbols: [
+      E('cherry', '🍒', 18, ctiers(0.2, 0.5, 1, 2.5, 6)), E('battery', '🔋', 17, ctiers(0.25, 0.6, 1.2, 3, 8)),
+      E('disk', '💾', 16, ctiers(0.3, 0.8, 1.5, 4, 10)), E('pad', '🎮', 14, ctiers(0.4, 1, 2, 5, 15)),
+      E('joystick', '🕹️', 12, ctiers(0.5, 1.2, 3, 8, 25)), E('coin', '🪙', 10, ctiers(0.8, 2, 4, 12, 40)),
+      E('alien', '👾', 8, ctiers(1, 3, 6, 20, 60)), E('trophy', '🏆', 5, ctiers(2, 5, 12, 40, 150)),
+      E('ufo', '🛸', 1.1, { 4: 3, 5: 5, 6: 50 }, { scatter: true }),
+    ],
+  },
+  {
+    id: 'moonlit-grove', name: 'Moonlit Grove', tagline: 'Every cascade grows the moon multiplier',
+    mode: 'adjacent', reels: 7, rows: 7, volatility: 'medium', scale: 6.43, isNew: true, cascadeMult: true, cascadeBase: true,
+    theme: { from: '#a7f3d0', to: '#064e3b', accent: '#fde68a', glow: '#6ee7b7', pattern: 'leaves' },
+    fs: { trigger: 4, spins: 8, retrigger: 4, retriggerOn: 3 },
+    symbols: [
+      E('leaf', '🍃', 18, ctiers(0.15, 0.4, 0.8, 2, 5)), E('herb', '🌿', 17, ctiers(0.2, 0.5, 1, 2.5, 6)),
+      E('acorn', '🌰', 16, ctiers(0.25, 0.6, 1.2, 3, 8)), E('mushroom', '🍄', 14, ctiers(0.3, 0.8, 1.5, 4, 10)),
+      E('frog', '🐸', 12, ctiers(0.4, 1, 2, 5, 15)), E('butterfly', '🦋', 10, ctiers(0.6, 1.5, 3, 8, 25)),
+      E('owl', '🦉', 7, ctiers(1, 2.5, 5, 15, 50)), E('moon', '🌙', 4, ctiers(2, 5, 10, 30, 120)),
+      E('bloom', '🌺', 1.1, { 4: 3, 5: 5, 6: 50 }, { scatter: true }),
+    ],
+  },
+  {
+    id: 'wild-west-bounty', name: 'Wild West Bounty', tagline: 'Sheriff stars expand to fill the reel',
+    mode: 'lines', reels: 5, rows: 3, volatility: 'medium', scale: 1.89, isNew: true, expandWild: true,
+    theme: { from: '#f59e0b', to: '#431407', accent: '#fcd34d', glow: '#f97316', pattern: 'sand' },
+    wildReels: [1, 2, 3],
+    fs: { trigger: 3, spins: 10, mult: 2, retrigger: 5 },
+    symbols: [
+      ...royals([16, 15, 14, 13], ['#fcd34d', '#fb923c', '#fca5a5', '#fde68a']),
+      E('cactus', '🌵', 9, p(10, 35, 120)), E('horse', '🐎', 8, p(12, 45, 160)), E('boot', '👢', 6, p(20, 70, 250)),
+      E('cowboy', '🤠', 4.5, p(30, 120, 600)), E('star', '⭐', 2.4, p(40, 200, 1000), { wild: true }),
+      E('dynamite', '🧨', 2.6, { 3: 2, 4: 10, 5: 50 }, { scatter: true }),
+    ],
+  },
+  {
+    id: 'samurai-storm', name: 'Samurai Storm', tagline: 'Blade wilds carry ×2, ×3 or ×5',
+    mode: 'ways', reels: 5, rows: 3, waysDivisor: 25, volatility: 'high', scale: 0.637, isNew: true, wildMult: [2, 2, 2, 3, 3, 5],
+    theme: { from: '#f43f5e', to: '#111827', accent: '#e5e7eb', glow: '#f43f5e', pattern: 'ink' },
+    wildReels: [1, 2, 3],
+    fs: { trigger: 3, spins: 8, mult: 2, retrigger: 4 },
+    symbols: [
+      ...royals([17, 16, 15, 14], ['#e5e7eb', '#fda4af', '#cbd5e1', '#fecdd3']),
+      E('cards', '🎴', 9, p(8, 25, 80)), E('fan', '🪭', 8, p(10, 30, 100)), E('mask', '👺', 6, p(15, 50, 150)),
+      E('ninja', '🥷', 4.5, p(25, 80, 300)), E('blade', '🗡️', 2.6, p(50, 150, 600), { wild: true }),
+      E('wave', '🌊', 2.4, { 3: 2, 4: 8, 5: 40 }, { scatter: true }),
+    ],
+  },
+  {
+    id: 'volcano-rush', name: 'Volcano Rush', tagline: 'Sticky wilds burn through the free spins',
+    mode: 'ways', reels: 5, rows: 4, waysDivisor: 50, volatility: 'very high', scale: 0.614, isNew: true, stickyWilds: true,
+    theme: { from: '#fb923c', to: '#1c0a05', accent: '#fde047', glow: '#ef4444', pattern: 'lava' },
+    wildReels: [1, 2, 3],
+    fs: { trigger: 3, spins: 8, retrigger: 4 },
+    symbols: [
+      ...royals([17, 16, 15, 14], ['#fde047', '#fb923c', '#fca5a5', '#fed7aa']),
+      E('rock', '🪨', 9, p(8, 25, 80)), E('pick', '⛏️', 8, p(10, 30, 100)), E('egg', '🥚', 6, p(15, 50, 150)),
+      E('sauropod', '🦕', 5, p(20, 60, 250)), E('trex', '🦖', 3, p(50, 150, 600), { wild: true }),
+      E('volcano', '🌋', 2.3, { 3: 2, 4: 10, 5: 50 }, { scatter: true }),
+    ],
+  },
+  {
+    id: 'lucky-clover', name: 'Lucky Clover', tagline: 'Three reels, clover wilds take the whole reel',
+    mode: 'lines', reels: 3, rows: 3, volatility: 'low', maxWin: 1000, scale: 0.716, isNew: true, expandWild: true,
+    theme: { from: '#4ade80', to: '#052e16', accent: '#facc15', glow: '#22c55e', pattern: 'clover' },
+    symbols: [
+      E('ladybug', '🐞', 24, classic(4)), E('dice', '🎲', 20, classic(6)), E('coin', '🪙', 16, classic(10)),
+      E('hat', '🎩', 12, classic(20)), E('rainbow', '🌈', 7, classic(50)), E('clover', '🍀', 3, classic(150), { wild: true }),
+    ],
+  },
+  {
+    id: 'diamond-deluxe', name: 'Diamond Deluxe', tagline: 'Classic reels, wild gems multiply the line',
+    mode: 'lines', reels: 3, rows: 3, volatility: 'high', maxWin: 2500, scale: 0.625, isNew: true, wildMult: [2, 2, 3],
+    theme: { from: '#e0f2fe', to: '#1e1b4b', accent: '#bae6fd', glow: '#93c5fd', pattern: 'facets' },
+    symbols: [
+      E('bell', '🔔', 26, classic(4)), E('ring', '💍', 20, classic(8)), E('crown', '👑', 14, classic(20)),
+      E('seven', '7️⃣', 6, classic(80)), E('gem', '💎', 4, classic(200)), E('wildgem', '💠', 2, classic(300), { wild: true }),
+    ],
+  },
+  {
+    id: 'royal-bees', name: 'Royal Bees', tagline: 'Pay anywhere, royal jelly multiplies the tumble',
+    mode: 'cluster', reels: 6, rows: 5, volatility: 'high', scale: 1.05, isNew: true,
+    theme: { from: '#fde047', to: '#422006', accent: '#fef08a', glow: '#facc15', pattern: 'honeycomb' },
+    fs: { trigger: 4, spins: 10, retrigger: 5, retriggerOn: 3 },
+    symbols: [
+      E('daisy', '🌼', 20, tiers(0.25, 0.75, 2)), E('tulip', '🌷', 18, tiers(0.4, 0.9, 4)),
+      E('sunflower', '🌻', 15, tiers(0.5, 1, 5)), E('bug', '🐛', 13, tiers(0.8, 1.2, 8)),
+      E('hive', '🛖', 11, tiers(1, 1.5, 10)), E('honey', '🍯', 9, tiers(1.5, 2, 12)),
+      E('bee', '🐝', 7, tiers(2, 5, 15)), E('queen', '👑', 5, tiers(10, 25, 50)),
+      E('rosette', '🏵️', 1.7, { 4: 3, 5: 5, 6: 100 }, { scatter: true }),
+      E('jelly', '🧪', 1.4, null, { mult: [2, 2, 3, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 50, 100] }),
+    ],
+  },
+  {
+    id: 'sushi-bar', name: 'Sushi Bar', tagline: 'Chopstick wilds multiply up to ×4',
+    mode: 'lines', reels: 5, rows: 3, volatility: 'medium', scale: 1.462, isNew: true, wildMult: [2, 2, 3, 4],
+    theme: { from: '#fb7185', to: '#0c0a09', accent: '#fecdd3', glow: '#fb7185', pattern: 'waves' },
+    wildReels: [1, 2, 3],
+    fs: { trigger: 3, spins: 10, mult: 2, retrigger: 5 },
+    symbols: [
+      ...royals([16, 15, 14, 13], ['#fecdd3', '#fdba74', '#e5e7eb', '#fca5a5']),
+      E('rice', '🍙', 9, p(10, 35, 120)), E('shrimp', '🍤', 8, p(12, 45, 160)), E('bento', '🍱', 6, p(20, 70, 250)),
+      E('sushi', '🍣', 4.5, p(30, 120, 600)), E('chopsticks', '🥢', 3, p(40, 200, 1000), { wild: true }),
+      E('sake', '🍶', 2.6, { 3: 2, 4: 10, 5: 50 }, { scatter: true }),
+    ],
+  },
+  {
+    id: 'space-miner', name: 'Space Miner', tagline: '1024 ways, rocket wilds blast the whole reel',
+    mode: 'ways', reels: 5, rows: 4, waysDivisor: 50, volatility: 'high', scale: 0.4185, isNew: true, expandWild: true,
+    theme: { from: '#818cf8', to: '#020617', accent: '#c7d2fe', glow: '#6366f1', pattern: 'stars' },
+    wildReels: [1, 2, 3],
+    fs: { trigger: 3, spins: 10, mult: 2, retrigger: 5 },
+    symbols: [
+      ...royals([17, 16, 15, 14], ['#c7d2fe', '#a5b4fc', '#e0e7ff', '#f0abfc']),
+      E('moonrock', '🌑', 9, p(8, 25, 80)), E('telescope', '🔭', 8, p(10, 30, 100)), E('planet', '🪐', 6, p(15, 50, 150)),
+      E('star', '🌠', 5, p(20, 60, 250)), E('rocket', '🚀', 1.6, p(50, 150, 600), { wild: true }),
+      E('galaxy', '🌌', 2.3, { 3: 2, 4: 10, 5: 50 }, { scatter: true }),
     ],
   },
 ].map(prepare);

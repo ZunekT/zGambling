@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useStore } from '@/lib/store';
 import { ORIGINALS, gameLabel } from '@/lib/games';
+import { useSlots } from '@/lib/slots';
 import { cn, fmt, fmtMult, timeAgo } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Segmented } from '@/components/ui/Segmented';
@@ -17,7 +18,7 @@ import CountUp from '@/components/reactbits/CountUp/CountUp';
 
 type AdminUser = {
   id: number; username: string; role: 'user' | 'admin'; balance: number; createdAt: number; lastBonusAt: number;
-  totalWagered: number; totalWon: number; betsCount: number; banned: boolean; nonce: number;
+  totalWagered: number; totalWon: number; betsCount: number; banned: boolean; nonce: number; mutedUntil?: number; level?: number; tier?: string;
 };
 
 const input = 'h-11 w-full rounded-[3px] border border-paper/12 bg-ink-0/70 px-3 text-sm outline-none placeholder:text-paper/25 focus:border-acid';
@@ -188,7 +189,7 @@ function UsersTab() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-[13px]">
             <thead className="label text-left text-paper/35">
-              <tr><th className="px-4 py-3 font-medium">Player</th><th className="font-medium">Balance</th><th className="font-medium">Wagered</th><th className="font-medium">Profit</th><th className="font-medium">Bets</th><th className="font-medium">Status</th><th className="pr-4" /></tr>
+              <tr><th className="px-4 py-3 font-medium">Player</th><th className="font-medium">Lv</th><th className="font-medium">Balance</th><th className="font-medium">Wagered</th><th className="font-medium">Profit</th><th className="font-medium">Bets</th><th className="font-medium">Status</th><th className="pr-4" /></tr>
             </thead>
             <tbody>
               {users.map((u, i) => {
@@ -204,6 +205,7 @@ function UsersTab() {
                         </div>
                       </div>
                     </td>
+                    <td className="num opacity-70">{u.level ?? 1}</td>
                     <td className="num font-semibold">{fmt(u.balance)}</td>
                     <td className="num">{fmt(u.totalWagered)}</td>
                     <td className={cn('num', p >= 0 ? 'text-acid group-hover:text-ink-0' : 'text-ember')}>{fmt(p)}</td>
@@ -212,6 +214,7 @@ function UsersTab() {
                       <div className="flex gap-1">
                         {u.role === 'admin' && <span className={cn(tag, 'bg-gold text-ink-0')}>admin</span>}
                         {u.banned && <span className={cn(tag, 'bg-ember text-ink-0')}>banned</span>}
+                        {(u.mutedUntil ?? 0) > Date.now() && <span className={cn(tag, 'border border-ember text-ember')}>muted</span>}
                         {!u.banned && u.role !== 'admin' && <span className={cn(tag, 'border border-current opacity-60')}>active</span>}
                       </div>
                     </td>
@@ -295,7 +298,7 @@ function UserDrawer({ id, onClose, onChange }: { id: number | null; onClose: () 
                     {d.user.banned && <span className={cn(tag, 'bg-ember text-ink-0')}>banned</span>}
                   </div>
                   <div className="display mt-3 text-7xl">{d.user.username}</div>
-                  <div className="label mt-2 text-paper/40">nonce {d.user.nonce} · joined {new Date(d.user.createdAt).toLocaleDateString()}</div>
+                  <div className="label mt-2 text-paper/40">level {d.user.level ?? 1} · {d.user.tier ?? 'Rookie'} · nonce {d.user.nonce} · joined {new Date(d.user.createdAt).toLocaleDateString()}</div>
                 </div>
                 <div className="border border-gold/40 bg-gold/[.06] p-4">
                   <div className="label text-paper/50">Balance</div>
@@ -320,6 +323,34 @@ function UserDrawer({ id, onClose, onChange }: { id: number | null; onClose: () 
                   <div className="grid grid-cols-2 gap-2">
                     <Button variant={d.user.banned ? 'paper' : 'ember'} disabled={d.user.id === me?.id} label={d.user.banned ? 'Unban' : 'Ban player'} onClick={async () => { await api(`/admin/users/${id}/ban`, { body: { banned: !d.user.banned } }); ok(d.user.banned ? 'Player unbanned' : 'Player banned'); after(); }} />
                     <Button variant="line" disabled={d.user.id === me?.id} label={d.user.role === 'admin' ? 'Revoke admin' : 'Make admin'} onClick={async () => { await api(`/admin/users/${id}/role`, { body: { role: d.user.role === 'admin' ? 'user' : 'admin' } }); ok('Role updated'); after(); }} />
+                  </div>
+                  <div className="flex items-center gap-1.5 border border-paper/10 p-1.5">
+                    <span className="label flex-1 px-1.5 text-paper/50">
+                      {(d.user.mutedUntil ?? 0) > Date.now() ? (
+                        <span className="text-ember">Muted until {new Date(d.user.mutedUntil!).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
+                      ) : (
+                        'Chat: can talk'
+                      )}
+                    </span>
+                    {[
+                      { m: 10, l: '10m' },
+                      { m: 60, l: '1h' },
+                      { m: 1440, l: '24h' },
+                      { m: 0, l: 'Unmute' },
+                    ].map((o) => (
+                      <button
+                        key={o.l}
+                        disabled={d.user.id === me?.id}
+                        onClick={async () => {
+                          await api(`/admin/users/${id}/mute`, { body: { minutes: o.m } });
+                          ok(o.m ? `Muted for ${o.l}` : 'Unmuted');
+                          after();
+                        }}
+                        className={cn('label h-8 rounded-[2px] px-2.5 transition disabled:opacity-30', o.m ? 'border border-ember/40 text-ember hover:bg-ember hover:text-ink-0' : 'border border-paper/20 text-paper/70 hover:bg-paper hover:text-ink-0')}
+                      >
+                        {o.l}
+                      </button>
+                    ))}
                   </div>
                   <div className="flex gap-2">
                     <input className={input} type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password" />
@@ -456,11 +487,12 @@ function TxTab() {
 }
 
 // ------------------------------------------------------------------ Settings
-type SiteSettings = { startingBalance: number; dailyBonus: number; minBet: number; maxBet: number; announcement: string; disabledGames: string[] };
+type SiteSettings = { startingBalance: number; dailyBonus: number; minBet: number; maxBet: number; announcement: string; disabledGames: string[]; chatEnabled: boolean; levelRewards: boolean };
 
 function SettingsTab() {
   const [s, setS] = useState<SiteSettings | null>(null);
   const [give, setGive] = useState({ amount: '100', reason: 'Community giveaway' });
+  const slots = useSlots();
   const loadConfig = useStore((st) => st.loadConfig);
   useEffect(() => {
     api<SiteSettings>('/admin/settings').then(setS);
@@ -504,20 +536,32 @@ function SettingsTab() {
           <Button variant="ghost" label="Clear" onClick={() => save({ announcement: '' })} />
         </div>
       </div>
-      <div className={box}>
-        <div className="label text-paper/50">(03) Tables open / closed</div>
-        <div className="grid grid-cols-2 gap-px bg-paper/10 sm:grid-cols-3">
-          {[...ORIGINALS.map((g) => ({ id: g.id, name: g.name })), { id: 'slots', name: 'All slots' }].map((g) => {
-            const off = s.disabledGames.includes(g.id);
-            return (
-              <motion.button whileTap={{ scale: 0.97 }} key={g.id} onClick={() => toggleGame(g.id)} className={cn('flex items-center gap-2 px-3 py-3 text-left transition-colors', off ? 'bg-ink-0 text-paper/35' : 'bg-ink-2 text-paper hover:bg-ink-3')}>
-                <GameIcon id={g.id === 'slots' ? 'slot:x' : g.id} size={15} />
-                <span className={cn('flex-1 truncate text-[13px]', off && 'line-through')}>{g.name}</span>
-                <span className={cn('h-2 w-2', off ? 'bg-ember' : 'bg-acid')} />
-              </motion.button>
-            );
-          })}
+      <div className={cn(box, 'xl:col-span-2')}>
+        <div className="label flex flex-wrap items-center justify-between gap-2 text-paper/50">
+          <span>(03) Tables open / closed</span>
+          <span className="text-paper/35">{s.disabledGames.length} closed · click to toggle</span>
         </div>
+        <div className="grid grid-cols-2 gap-px bg-paper/10 sm:grid-cols-3 lg:grid-cols-5 2xl:grid-cols-7">
+          {ORIGINALS.map((g) => ({ id: g.id, icon: g.id, name: g.name })).map((g) => (
+            <GameSwitch key={g.id} id={g.icon} name={g.name} off={s.disabledGames.includes(g.id)} onClick={() => toggleGame(g.id)} />
+          ))}
+        </div>
+        <div className="label flex items-center justify-between pt-2 text-paper/50">
+          <span>Slot machines</span>
+          <button onClick={() => toggleGame('slots')} className={cn('label h-8 rounded-[2px] px-3 transition', s.disabledGames.includes('slots') ? 'bg-ember text-ink-0' : 'border border-paper/20 text-paper/70 hover:bg-paper hover:text-ink-0')}>
+            {s.disabledGames.includes('slots') ? 'All slots closed · reopen' : 'Close all slots'}
+          </button>
+        </div>
+        <div className={cn('grid grid-cols-2 gap-px bg-paper/10 sm:grid-cols-3 lg:grid-cols-5 2xl:grid-cols-7', s.disabledGames.includes('slots') && 'pointer-events-none opacity-40')}>
+          {(slots ?? []).map((sl) => (
+            <GameSwitch key={sl.id} id={`slot:${sl.id}`} name={sl.name} off={s.disabledGames.includes(`slot:${sl.id}`)} onClick={() => toggleGame(`slot:${sl.id}`)} />
+          ))}
+        </div>
+      </div>
+      <div className={box}>
+        <div className="label text-paper/50">(05) Floor features</div>
+        <Toggle label="Live chat" sub="Players can post in the floor chat. Off hides the chat for everyone." on={s.chatEnabled} onChange={(v) => save({ chatEnabled: v })} />
+        <Toggle label="Level-up rewards" sub="Pay 25 × level coins every time a player levels up." on={s.levelRewards} onChange={(v) => save({ levelRewards: v })} />
       </div>
       <div className={box}>
         <div className="label flex items-center gap-2 text-paper/50"><Icon.gift size={14} className="text-gold" /> (04) Giveaway to everyone</div>
@@ -529,5 +573,29 @@ function SettingsTab() {
         <Button variant="paper" className="w-full" label="Send giveaway" onClick={async () => { const r = await api('/admin/giveaway', { body: { amount: Number(give.amount), reason: give.reason } }); ok(`Sent to ${r.users} players`); }} />
       </div>
     </div>
+  );
+}
+
+function GameSwitch({ id, name, off, onClick }: { id: string; name: string; off: boolean; onClick: () => void }) {
+  return (
+    <motion.button whileTap={{ scale: 0.97 }} onClick={onClick} className={cn('flex items-center gap-2 px-3 py-3 text-left transition-colors', off ? 'bg-ink-0 text-paper/35' : 'bg-ink-2 text-paper hover:bg-ink-3')}>
+      <GameIcon id={id} size={15} />
+      <span className={cn('flex-1 truncate text-[13px]', off && 'line-through')}>{name}</span>
+      <span className={cn('h-2 w-2 shrink-0', off ? 'bg-ember' : 'bg-acid')} />
+    </motion.button>
+  );
+}
+
+function Toggle({ label, sub, on, onChange }: { label: string; sub: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button onClick={() => onChange(!on)} className="flex w-full items-center gap-4 border-t border-paper/10 pt-4 text-left">
+      <div className="flex-1">
+        <div className="display text-3xl">{label}</div>
+        <p className="serif text-lg leading-tight text-paper/55">{sub}</p>
+      </div>
+      <span className={cn('relative h-7 w-12 shrink-0 rounded-full border transition-colors', on ? 'border-acid bg-acid' : 'border-paper/25 bg-ink-0')}>
+        <motion.span className={cn('absolute top-[3px] h-5 w-5 rounded-full', on ? 'bg-ink-0' : 'bg-paper/60')} animate={{ left: on ? 24 : 3 }} transition={{ type: 'spring', stiffness: 600, damping: 32 }} />
+      </span>
+    </button>
   );
 }

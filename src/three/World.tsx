@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { useStudioEnv } from './env';
 import { coinGeometry, chipGeometry, diceGeometry, cardGeometry, zGeometry } from './geometries';
 import { coinFace, coinEdge, chipFace, chipEdge, diceAtlas, cardFace, cardBack } from './textures';
-import { input, useScene, reducedMotion, type WorldMode } from './state';
+import { input, useScene, reducedMotion, worldBoost, type WorldMode } from './state';
 
 /* ------------------------------------------------------------------------------------------------
  * The world: an endless drift of casino debris (coins, chips, dice, cards) the camera flies through.
@@ -48,7 +48,7 @@ function CameraRig() {
     }
     shared.warp = Math.max(0, shared.warp - dt * 1.25);
     const w = shared.warp * shared.warp * (3 - 2 * shared.warp);
-    shared.speed = (reducedMotion ? 0.05 : 0.35) + w * 46;
+    shared.speed = (reducedMotion ? 0.05 : 0.35) + w * 46 + (reducedMotion ? 0 : Math.min(30, worldBoost.value * 6));
     shared.travel += shared.speed * dt;
 
     const scrollZ = mode === 'home' ? input.scrollY * 0.0085 : input.scrollY * 0.002;

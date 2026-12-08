@@ -2,13 +2,14 @@ import { Router } from 'express';
 import { db, getSettings, setSettings, tx } from '../db.js';
 import { requireAdmin, HttpError, publicUser, hashPassword } from '../auth.js';
 import { toCents, fromCents } from '../bank.js';
-import { announce } from '../live.js';
+import { announce, broadcast } from '../live.js';
+import { systemChat } from '../chat.js';
 
 export const adminRoutes = Router();
 adminRoutes.use(requireAdmin);
 
 const userById = db.prepare('SELECT * FROM users WHERE id = ?');
-const adminUser = (u) => ({ ...publicUser(u), banned: !!u.banned, nonce: u.nonce });
+const adminUser = (u) => ({ ...publicUser(u), banned: !!u.banned, nonce: u.nonce, mutedUntil: u.muted_until });
 const logTx = db.prepare('INSERT INTO transactions(user_id, admin_id, kind, amount, reason, created_at) VALUES(?,?,?,?,?,?)');
 
 adminRoutes.get('/stats', (_req, res) => {
@@ -103,6 +104,14 @@ adminRoutes.post('/users/:id/role', (req, res) => {
   res.json(adminUser(userById.get(u.id)));
 });
 
+adminRoutes.post('/users/:id/mute', (req, res) => {
+  const minutes = Math.max(0, Math.min(60 * 24 * 30, Number(req.body.minutes) || 0));
+  const u = userById.get(req.params.id);
+  if (!u) throw new HttpError(404, 'User not found');
+  db.prepare('UPDATE users SET muted_until = ? WHERE id = ?').run(minutes ? Date.now() + minutes * 60000 : 0, u.id);
+  res.json(adminUser(userById.get(u.id)));
+});
+
 adminRoutes.post('/users/:id/password', (req, res) => {
   const pw = String(req.body.password || '');
   if (pw.length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
@@ -131,7 +140,8 @@ adminRoutes.post('/giveaway', (req, res) => {
     }
     return ids.length;
   });
-  announce({ text: `🎁 ${reason}: +${amount} coins for everyone!`, kind: 'giveaway' });
+  announce({ text: `${reason}: +${amount} coins for everyone`, kind: 'giveaway' });
+  systemChat(`Giveaway — ${reason}: +${amount} coins dropped into every wallet.`);
   res.json({ users: n });
 });
 
@@ -165,8 +175,11 @@ adminRoutes.put('/settings', (req, res) => {
   }
   if (patch.minBet !== undefined && patch.minBet < 0.01) throw new HttpError(400, 'minBet must be ≥ 0.01');
   if (b.announcement !== undefined) patch.announcement = String(b.announcement).slice(0, 300);
-  if (Array.isArray(b.disabledGames)) patch.disabledGames = b.disabledGames.map(String).slice(0, 50);
+  if (Array.isArray(b.disabledGames)) patch.disabledGames = b.disabledGames.map(String).slice(0, 80);
+  if (b.chatEnabled !== undefined) patch.chatEnabled = !!b.chatEnabled;
+  if (b.levelRewards !== undefined) patch.levelRewards = !!b.levelRewards;
   const s = setSettings(patch);
   if (patch.announcement !== undefined) announce({ text: s.announcement, kind: 'banner' });
+  broadcast('config', { minBet: s.minBet, maxBet: s.maxBet, dailyBonus: s.dailyBonus, disabledGames: s.disabledGames, chatEnabled: s.chatEnabled });
   res.json(s);
 });

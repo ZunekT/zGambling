@@ -58,7 +58,26 @@ CREATE TABLE IF NOT EXISTS transactions (
   created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS chat (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER,
+  username TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'user',
+  level INTEGER NOT NULL DEFAULT 1,
+  kind TEXT NOT NULL DEFAULT 'msg',
+  text TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_chat_time ON chat(id DESC);
 `);
+
+// lightweight column migrations
+function ensureColumn(table, column, ddl) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+}
+ensureColumn('users', 'muted_until', 'muted_until INTEGER NOT NULL DEFAULT 0');
 
 const DEFAULT_SETTINGS = {
   startingBalance: 1000,
@@ -67,6 +86,8 @@ const DEFAULT_SETTINGS = {
   maxBet: 100000,
   announcement: '',
   disabledGames: [],
+  chatEnabled: true,
+  levelRewards: true,
 };
 
 export function getSettings() {

@@ -43,6 +43,75 @@ export const Icon = {
   admin: ({ size, ...p }: P) => (
     <svg {...base(size, p)}><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
   ),
+  crash: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M3 20c7 0 11-4 15-14" /><path d="M15.5 4.5l3.2 1.2-1 3.3" /><path d="M14 13l3 3M17 13l-3 3" /></svg>
+  ),
+  blackjack: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><rect x="3" y="5" width="11" height="15" rx="1.5" transform="rotate(-8 8.5 12.5)" /><rect x="9.5" y="4" width="11" height="15" rx="1.5" transform="rotate(8 15 11.5)" /><path d="M14 9.5l1.3 2.4h-2.6zM14.9 15.5h-1.8" /></svg>
+  ),
+  roulette: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5.5" /><circle cx="12" cy="12" r="1.4" fill="currentColor" />{[0, 45, 90, 135, 180, 225, 270, 315].map((a) => <path key={a} d="M12 3v3.5" transform={`rotate(${a} 12 12)`} />)}<circle cx="16" cy="8.2" r="1" fill="currentColor" stroke="none" /></svg>
+  ),
+  tower: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><rect x="4" y="16" width="16" height="4" /><rect x="5.5" y="11" width="13" height="4" /><rect x="7" y="6" width="10" height="4" /><path d="M12 2v3" /></svg>
+  ),
+  hilo: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><rect x="6" y="3.5" width="12" height="17" rx="1.5" /><path d="M12 7l2.5 3h-5zM12 17l2.5-3h-5z" /></svg>
+  ),
+  videopoker: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}>{[2, 6.5, 11, 15.5].map((x, i) => <rect key={i} x={x} y="6" width="6.5" height="10" rx="1" />)}<path d="M3 19h18" /></svg>
+  ),
+  keno: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}>{[[6, 6], [12, 6], [18, 6], [6, 12], [12, 12], [18, 12], [6, 18], [12, 18], [18, 18]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.3" fill={i % 4 === 0 ? 'currentColor' : 'none'} />)}</svg>
+  ),
+  cases: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M3 9l9-4 9 4v9l-9 4-9-4z" /><path d="M3 9l9 4 9-4M12 13v9" /></svg>
+  ),
+  pump: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M12 3c4 0 6.5 3 6.5 6.8S15.5 17 12 17 5.5 13.6 5.5 9.8 8 3 12 3z" /><path d="M11 17l1 2 1-2M12 19c0 1.5-1.5 2-1.5 3" /></svg>
+  ),
+  baccarat: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><rect x="3" y="6" width="8" height="12" rx="1" /><rect x="13" y="6" width="8" height="12" rx="1" /><path d="M7 10v4M17 10v4M15 12h4" /></svg>
+  ),
+  scratch: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><rect x="3" y="5" width="18" height="14" rx="1.5" /><path d="M6 14c2-2 3 1 5-1s3 1 5-1 2 0 2 0" /><path d="M7 9h2M11 9h2M15 9h2" /></svg>
+  ),
+  penalty: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M3 18V6h18v12" /><path d="M3 10h18M9 6v12M15 6v12" opacity=".4" /><circle cx="12" cy="20" r="2" /></svg>
+  ),
+  darts: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><circle cx="11" cy="13" r="8" /><circle cx="11" cy="13" r="4.5" /><circle cx="11" cy="13" r="1.2" fill="currentColor" /><path d="M11 13l9-9M17 4h3v3" /></svg>
+  ),
+  sicbo: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><rect x="2.5" y="11" width="8" height="8" rx="1.6" /><rect x="13.5" y="11" width="8" height="8" rx="1.6" /><rect x="8" y="3" width="8" height="8" rx="1.6" /><circle cx="12" cy="7" r=".9" fill="currentColor" /><circle cx="6.5" cy="15" r=".9" fill="currentColor" /><circle cx="15.5" cy="13" r=".9" fill="currentColor" /><circle cx="19.5" cy="17" r=".9" fill="currentColor" /></svg>
+  ),
+  cups: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M2 18l2-9h4l2 9zM9 18l2-9h4l2 9zM16 18l2-9h3" /><circle cx="12.5" cy="20.5" r="1.3" fill="currentColor" /></svg>
+  ),
+  derby: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><rect x="9" y="9.5" width="6" height="5" rx="1" /><path d="M9 10.5L5.5 7M15 10.5L18.5 7M9 13.5L5.5 17M15 13.5L18.5 17" /><circle cx="5" cy="6.5" r="2" /><circle cx="19" cy="6.5" r="2" /><circle cx="5" cy="17.5" r="2" /><circle cx="19" cy="17.5" r="2" /></svg>
+  ),
+  dragontiger: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><rect x="2.5" y="5" width="8" height="13" rx="1" /><rect x="13.5" y="5" width="8" height="13" rx="1" /><path d="M10.5 11.5h3" /><path d="M5 9l3 2-3 2M19 9l-3 2 3 2" /></svg>
+  ),
+  rps: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><circle cx="6" cy="16" r="3.5" /><rect x="10" y="4" width="6" height="8" rx=".5" /><path d="M17 14l4 6M21 14l-4 6" /><circle cx="17" cy="14" r="1" /><circle cx="21" cy="14" r="1" /></svg>
+  ),
+  chat: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9.5h8M8 12.5h5" /></svg>
+  ),
+  star: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" /></svg>
+  ),
+  starFill: ({ size, ...p }: P) => (
+    <svg {...base(size, p)} fill="currentColor"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" /></svg>
+  ),
+  send: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M4 12l16-8-6 16-2.5-6.5z" /></svg>
+  ),
+  grid: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}>{[4, 10, 16].map((x) => [4, 10, 16].map((y) => <rect key={`${x}${y}`} x={x} y={y} width="4" height="4" />))}</svg>
+  ),
   arrow: ({ size, ...p }: P) => (
     <svg {...base(size, p)}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
   ),

@@ -281,3 +281,176 @@ export function reelStrip() {
   cache.set(key, t);
   return t;
 }
+
+const ROULETTE_ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+export { ROULETTE_ORDER };
+
+/** Roulette wheel top: 37 pockets in European order with numbers. */
+export function rouletteFace() {
+  const key = 'roulette';
+  if (cache.has(key)) return cache.get(key)!;
+  const s = 1024;
+  const [c, g] = canvas(s);
+  g.fillStyle = '#0d0d10';
+  g.fillRect(0, 0, s, s);
+  const n = ROULETTE_ORDER.length;
+  const R = s * 0.49, r = s * 0.3;
+  for (let i = 0; i < n; i++) {
+    const a0 = (i / n) * Math.PI * 2 - Math.PI / 2, a1 = ((i + 1) / n) * Math.PI * 2 - Math.PI / 2;
+    const num = ROULETTE_ORDER[i];
+    g.fillStyle = num === 0 ? '#3f7d20' : RED.has(num) ? '#c8321c' : '#141417';
+    g.beginPath();
+    g.arc(s / 2, s / 2, R, a0, a1);
+    g.arc(s / 2, s / 2, r, a1, a0, true);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = '#c9b48a';
+    g.lineWidth = 2;
+    g.stroke();
+    g.save();
+    g.translate(s / 2, s / 2);
+    g.rotate((a0 + a1) / 2 + Math.PI / 2);
+    g.fillStyle = '#ece8df';
+    g.font = `800 34px ${DISPLAY}`;
+    g.textAlign = 'center';
+    g.fillText(String(num), 0, -R + 46);
+    g.restore();
+  }
+  g.fillStyle = '#1b1b20';
+  g.beginPath();
+  g.arc(s / 2, s / 2, r - 4, 0, Math.PI * 2);
+  g.fill();
+  return finish(key, c);
+}
+
+/** Dartboard face: alternating sectors with rings. */
+export function dartFace() {
+  const key = 'dart';
+  if (cache.has(key)) return cache.get(key)!;
+  const s = 1024;
+  const [c, g] = canvas(s);
+  g.fillStyle = '#0d0d10';
+  g.fillRect(0, 0, s, s);
+  const cx = s / 2;
+  const ring = (r0: number, r1: number, a: string, b: string) => {
+    for (let i = 0; i < 20; i++) {
+      const a0 = (i / 20) * Math.PI * 2 - Math.PI / 20, a1 = a0 + Math.PI / 10;
+      g.fillStyle = i % 2 ? a : b;
+      g.beginPath();
+      g.arc(cx, cx, r1 * s, a0, a1);
+      g.arc(cx, cx, r0 * s, a1, a0, true);
+      g.closePath();
+      g.fill();
+    }
+  };
+  ring(0.04, 0.47, '#ece8df', '#141417');
+  ring(0.29, 0.32, '#d4ff3a', '#ff4d2d');
+  ring(0.44, 0.47, '#d4ff3a', '#ff4d2d');
+  g.fillStyle = '#d4ff3a';
+  g.beginPath();
+  g.arc(cx, cx, 0.045 * s, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#ff4d2d';
+  g.beginPath();
+  g.arc(cx, cx, 0.02 * s, 0, Math.PI * 2);
+  g.fill();
+  return finish(key, c);
+}
+
+/** Lottery / keno ball with a number band. */
+export function ballFace(n: number, color = '#d4ff3a') {
+  const key = `ball:${n}:${color}`;
+  if (cache.has(key)) return cache.get(key)!;
+  const [c, g] = canvas(256, 128);
+  g.fillStyle = '#ece8df';
+  g.fillRect(0, 0, 256, 128);
+  g.fillStyle = color;
+  g.fillRect(0, 34, 256, 60);
+  g.fillStyle = '#ece8df';
+  g.beginPath();
+  g.arc(64, 64, 26, 0, Math.PI * 2);
+  g.arc(192, 64, 26, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#08080a';
+  g.font = `850 30px ${DISPLAY}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(String(n), 64, 66);
+  g.fillText(String(n), 192, 66);
+  return finish(key, c);
+}
+
+/** Football panel texture (equirectangular-ish pentagons). */
+export function footballFace() {
+  const key = 'football';
+  if (cache.has(key)) return cache.get(key)!;
+  const [c, g] = canvas(512, 256);
+  g.fillStyle = '#efebe2';
+  g.fillRect(0, 0, 512, 256);
+  g.fillStyle = '#121215';
+  const pent = (x: number, y: number, r: number) => {
+    g.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+      g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    g.closePath();
+    g.fill();
+  };
+  for (let i = 0; i < 5; i++) {
+    pent(51 + i * 102, 64, 24);
+    pent(102 + i * 102, 192, 24);
+  }
+  pent(256, 128, 22);
+  return finish(key, c);
+}
+
+/** Scratch ticket face: foil band with a few revealed tokens. */
+export function ticketFace() {
+  const key = 'ticket';
+  if (cache.has(key)) return cache.get(key)!;
+  const [c, g] = canvas(512, 320);
+  g.fillStyle = '#d4ff3a';
+  g.fillRect(0, 0, 512, 320);
+  g.fillStyle = '#08080a';
+  g.font = `850 46px ${DISPLAY}`;
+  g.fillText('SCRATCH', 26, 62);
+  g.font = `500 18px ${DISPLAY}`;
+  g.fillText('MATCH THREE · WIN UP TO 500×', 28, 92);
+  for (let i = 0; i < 9; i++) {
+    const x = 28 + (i % 3) * 156, y = 112 + Math.floor(i / 3) * 66;
+    const grad = g.createLinearGradient(x, y, x + 140, y + 56);
+    grad.addColorStop(0, '#c9cbd1');
+    grad.addColorStop(0.5, '#f4f4f6');
+    grad.addColorStop(1, '#8d8f96');
+    g.fillStyle = i === 1 || i === 5 ? '#08080a' : grad;
+    g.fillRect(x, y, 140, 56);
+    if (i === 1 || i === 5) {
+      g.fillStyle = '#d4ff3a';
+      g.font = `850 30px ${DISPLAY}`;
+      g.fillText(i === 1 ? '25×' : '100×', x + 34, y + 40);
+    }
+  }
+  return finish(key, c);
+}
+
+/** Crate side with metal corners and the Z mark. */
+export function crateFace(color = '#e6c27a') {
+  const key = `crate:${color}`;
+  if (cache.has(key)) return cache.get(key)!;
+  const s = 256;
+  const [c, g] = canvas(s);
+  g.fillStyle = '#17171b';
+  g.fillRect(0, 0, s, s);
+  g.strokeStyle = color;
+  g.lineWidth = 10;
+  g.strokeRect(10, 10, s - 20, s - 20);
+  g.fillStyle = color;
+  [[0, 0], [s - 44, 0], [0, s - 44], [s - 44, s - 44]].forEach(([x, y]) => g.fillRect(x, y, 44, 44));
+  g.font = `900 120px ${DISPLAY}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('Z', s / 2, s / 2 + 6);
+  return finish(key, c);
+}

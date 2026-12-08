@@ -2,6 +2,8 @@ import { db, tx, getSettings } from './db.js';
 import { createRng, hashSeed } from './fair.js';
 import { HttpError } from './auth.js';
 import { pushBet } from './live.js';
+import { levelFor, rewardFor } from './levels.js';
+import { systemChat } from './chat.js';
 
 export const toCents = (coins) => Math.round(Number(coins) * 100);
 export const fromCents = (c) => Math.round(c) / 100;
@@ -12,9 +14,11 @@ const debit = db.prepare('UPDATE users SET balance = balance - ? WHERE id = ? AN
 const settle = db.prepare(
   'UPDATE users SET balance = balance + ?, total_wagered = total_wagered + ?, total_won = total_won + ?, bets_count = bets_count + 1 WHERE id = ?'
 );
+const credit = db.prepare('UPDATE users SET balance = balance + ? WHERE id = ?');
 const insertBet = db.prepare(
   'INSERT INTO bets(user_id, game, amount, multiplier, payout, created_at, nonce, details) VALUES(?,?,?,?,?,?,?,?)'
 );
+const logTx = db.prepare("INSERT INTO transactions(user_id, kind, amount, reason, created_at) VALUES(?, ?, ?, ?, ?)");
 
 export function assertGameEnabled(game) {
   const s = getSettings();
@@ -50,28 +54,40 @@ export function debitStake(userId, cents) {
   if (r.changes === 0) throw new HttpError(400, 'Insufficient balance');
 }
 
-/** Records a finished bet (stake already debited), credits payout and broadcasts. */
+const LABELS = {};
+export const registerLabel = (game, label) => (LABELS[game] = label);
+const labelOf = (game) => LABELS[game] ?? (game.startsWith('slot:') ? game.slice(5).split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') : game);
+
+/** Records a finished bet (stake already debited), credits payout, handles level-ups and broadcasts. */
 export function finishBet(user, game, amount, multiplier, payout, nonce, details) {
+  const before = getUser.get(user.id);
   settle.run(payout, amount, payout, user.id);
   const now = Date.now();
   const r = insertBet.run(user.id, game, amount, multiplier, payout, now, nonce, details ? JSON.stringify(details) : null);
-  const bet = {
-    id: Number(r.lastInsertRowid),
-    user: user.username,
-    game,
-    amount: fromCents(amount),
-    multiplier,
-    payout: fromCents(payout),
-    time: now,
-  };
+  const bet = { id: Number(r.lastInsertRowid), user: user.username, game, amount: fromCents(amount), multiplier, payout: fromCents(payout), time: now };
   setImmediate(() => pushBet(bet));
-  return { betId: bet.id, balance: fromCents(getUser.get(user.id).balance) };
+
+  // level-ups
+  let levelUp = null;
+  const oldL = levelFor(before.total_wagered);
+  const newL = levelFor(before.total_wagered + amount);
+  if (newL > oldL) {
+    let reward = 0;
+    if (getSettings().levelRewards) {
+      for (let l = oldL + 1; l <= newL; l++) reward += rewardFor(l);
+      credit.run(toCents(reward), user.id);
+      logTx.run(user.id, 'level', toCents(reward), `Reached level ${newL}`, now);
+    }
+    levelUp = { level: newL, reward };
+    if (newL % 5 === 0) setImmediate(() => systemChat(`${user.username} just reached level ${newL}.`));
+  }
+  if (multiplier >= 50 && payout >= 5000) {
+    setImmediate(() => systemChat(`${user.username} hit ${multiplier.toFixed(2)}× on ${labelOf(game)} for ${fromCents(payout).toLocaleString('en-US')} coins.`));
+  }
+  return { betId: bet.id, balance: fromCents(getUser.get(user.id).balance), levelUp };
 }
 
-/**
- * Instant (single round-trip) bet.
- * resolve(rng) -> { multiplier, ...details }
- */
+/** Instant (single round-trip) bet. resolve(rng) -> { multiplier, ...details } */
 export function instantBet(user, game, rawAmount, resolve) {
   assertGameEnabled(game);
   const amount = parseAmount(rawAmount);
@@ -81,13 +97,52 @@ export function instantBet(user, game, rawAmount, resolve) {
     const result = resolve(rng);
     const multiplier = Math.max(0, result.multiplier);
     const payout = Math.floor(amount * multiplier);
-    const { balance, betId } = finishBet(user, game, amount, multiplier, payout, fair.nonce, result.log ?? null);
+    const fin = finishBet(user, game, amount, multiplier, payout, fair.nonce, result.log ?? null);
     delete result.log;
-    return { ...result, multiplier, amount: fromCents(amount), payout: fromCents(payout), balance, betId, fair };
+    return { ...result, multiplier, amount: fromCents(amount), payout: fromCents(payout), ...fin, fair };
   });
 }
 
-// ---- Stateful games (mines, crossing) ----
+/**
+ * Multi-area bet (roulette, baccarat, sic bo…).
+ * bets: { area: coins }, validate(area) -> bool, resolve(rng) -> { pays: { area: multiplier }, ...details }
+ */
+export function multiBet(user, game, rawBets, validate, resolve) {
+  assertGameEnabled(game);
+  const s = getSettings();
+  const bets = {};
+  let total = 0;
+  for (const [k, v] of Object.entries(rawBets ?? {})) {
+    const c = toCents(v);
+    if (!Number.isFinite(c) || c <= 0) continue;
+    if (!validate(k)) throw new HttpError(400, `Unknown bet "${k}"`);
+    bets[k] = c;
+    total += c;
+  }
+  if (!total) throw new HttpError(400, 'Place at least one chip');
+  if (total < toCents(s.minBet)) throw new HttpError(400, `Minimum bet is ${s.minBet}`);
+  if (total > toCents(s.maxBet)) throw new HttpError(400, `Maximum bet is ${s.maxBet}`);
+  if (Object.keys(bets).length > 60) throw new HttpError(400, 'Too many bets');
+  return tx(() => {
+    debitStake(user.id, total);
+    const { rng, fair } = takeRng(user.id);
+    const result = resolve(rng);
+    let payout = 0;
+    const lines = {};
+    for (const [k, c] of Object.entries(bets)) {
+      const m = result.pays[k] ?? 0;
+      const p = Math.floor(c * m);
+      lines[k] = fromCents(p);
+      payout += p;
+    }
+    const multiplier = Math.round((payout / total) * 10000) / 10000;
+    const fin = finishBet(user, game, total, multiplier, payout, fair.nonce, { bets: Object.keys(bets).length });
+    delete result.pays;
+    return { ...result, lines, multiplier, amount: fromCents(total), payout: fromCents(payout), ...fin, fair };
+  });
+}
+
+// ---- Stateful games ----
 const getActive = db.prepare('SELECT state FROM active_games WHERE user_id = ? AND game = ?');
 const putActive = db.prepare(
   'INSERT INTO active_games(user_id, game, state, created_at) VALUES(?,?,?,?) ON CONFLICT(user_id, game) DO UPDATE SET state = excluded.state'
@@ -109,3 +164,5 @@ export const activeGame = {
     return !!db.prepare('SELECT 1 FROM active_games WHERE user_id = ? LIMIT 1').get(userId);
   },
 };
+
+export const balanceOf = (id) => fromCents(getUser.get(id).balance);

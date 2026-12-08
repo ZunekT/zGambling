@@ -15,6 +15,10 @@ export class ApiError extends Error {
 let onUnauthorized: (() => void) | null = null;
 export const setUnauthorizedHandler = (fn: () => void) => (onUnauthorized = fn);
 
+/** Called with every successful response that settled a bet (has a betId) or reports a level-up. */
+let onBet: ((data: any) => void) | null = null;
+export const setBetHandler = (fn: (data: any) => void) => (onBet = fn);
+
 export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; silent?: boolean } = {}): Promise<T> {
   const token = tokenStore.get();
   const res = await fetch(`/api${path}`, {
@@ -36,6 +40,13 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     if (res.status === 401 && token) onUnauthorized?.();
     if (!opts.silent) toast.error(msg);
     throw new ApiError(res.status, msg);
+  }
+  if (data && typeof data === 'object' && (data.betId || data.levelUp)) {
+    try {
+      onBet?.(data);
+    } catch {
+      /* never break a bet over a UI hook */
+    }
   }
   return data as T;
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { LiveTable } from './LiveTable';
@@ -8,6 +8,8 @@ import { FairnessPanel } from './FairnessPanel';
 import { StretchText } from './home/StretchText';
 import { useStore } from '@/lib/store';
 import { ORIGINALS } from '@/lib/games';
+import { usePrefs } from '@/lib/prefs';
+import { sfx } from '@/lib/sound';
 import { cn } from '@/lib/utils';
 
 export function GameShell({
@@ -27,16 +29,30 @@ export function GameShell({
   const i = ORIGINALS.indexOf(g);
   const prev = ORIGINALS[(i + ORIGINALS.length - 1) % ORIGINALS.length];
   const next = ORIGINALS[(i + 1) % ORIGINALS.length];
+  const fav = usePrefs((s) => s.favs.includes(id));
+  const toggleFav = usePrefs((s) => s.toggleFav);
+  useEffect(() => usePrefs.getState().trackPlay(id), [id]);
+  const rtp = g.rtp ?? '99.00%';
+  const edge = (100 - parseFloat(rtp)).toFixed(2);
   return (
     <div className="mx-auto max-w-[1500px] px-3 pt-4 md:px-8">
       <div className="label flex flex-wrap items-center justify-between gap-3 border-b border-paper/10 pb-3 text-paper/45">
         <div className="flex items-center gap-3">
-          <Link to="/" className="hover:text-acid">Originals</Link>
+          <Link to="/games" className="hover:text-acid">Games</Link>
           <span>/</span>
           <span className="text-paper/80">{g.index}</span>
-          <span className="hidden sm:inline">— house edge 1.00% · RTP 99.00% · max {g.max}</span>
+          <span className="hidden sm:inline">— house edge {edge}% · RTP {rtp} · max {g.max}</span>
         </div>
         <div className="flex items-center gap-1">
+          <button
+            onClick={() => {
+              sfx.click();
+              toggleFav(id);
+            }}
+            className={cn('flex h-8 items-center gap-1.5 rounded-[2px] px-2.5 transition hover:bg-paper hover:text-ink-0', fav ? 'text-acid' : 'text-paper/70')}
+          >
+            {fav ? <Icon.starFill size={14} /> : <Icon.star size={14} />} {fav ? 'Saved' : 'Save'}
+          </button>
           {info && (
             <button onClick={() => setInfoOpen(true)} className="flex h-8 items-center gap-1.5 rounded-[2px] px-2.5 text-paper/70 transition hover:bg-paper hover:text-ink-0">
               <Icon.info size={14} /> Rules

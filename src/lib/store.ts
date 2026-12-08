@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { api, tokenStore, setUnauthorizedHandler } from './api';
+import { api, tokenStore, setUnauthorizedHandler, setBetHandler } from './api';
 
 export type User = {
   id: number;
@@ -11,7 +11,15 @@ export type User = {
   totalWagered: number;
   totalWon: number;
   betsCount: number;
+  mutedUntil?: number;
+  level?: number;
+  tier?: string;
 };
+
+export type LevelUp = { level: number; reward: number };
+let levelUpListener: ((lu: LevelUp) => void) | null = null;
+/** The level-up overlay registers itself here (keeps the store free of UI imports). */
+export const onLevelUp = (fn: (lu: LevelUp) => void) => (levelUpListener = fn);
 
 export type SiteConfig = {
   minBet: number;
@@ -19,6 +27,7 @@ export type SiteConfig = {
   dailyBonus: number;
   announcement: string;
   disabledGames: string[];
+  chatEnabled?: boolean;
 };
 
 type State = {
@@ -48,6 +57,11 @@ export const useStore = create<State>((set, get) => ({
   muted: localStorage.getItem('zg_muted') === '1',
   async init() {
     setUnauthorizedHandler(() => get().logout());
+    setBetHandler((d) => {
+      const u = get().user;
+      if (u && d.betId && typeof d.amount === 'number') set({ user: { ...u, totalWagered: u.totalWagered + d.amount, betsCount: u.betsCount + 1 } });
+      if (d.levelUp) levelUpListener?.(d.levelUp as LevelUp);
+    });
     get().loadConfig();
     if (tokenStore.get()) {
       try {

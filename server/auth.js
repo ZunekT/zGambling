@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { db, getSecret } from './db.js';
+import { levelInfo } from './levels.js';
 
 const SECRET = getSecret();
 
@@ -62,4 +63,6 @@ export const publicUser = (u) => ({
   totalWagered: u.total_wagered / 100,
   totalWon: u.total_won / 100,
   betsCount: u.bets_count,
+  mutedUntil: u.muted_until ?? 0,
+  ...levelInfo(u.total_wagered),
 });

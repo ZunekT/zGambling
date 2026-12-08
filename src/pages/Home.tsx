@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useMotionValue, useSpring } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useLenis } from 'lenis/react';
-import { ORIGINALS, gameLabel, type GameMeta } from '@/lib/games';
+import { ORIGINALS, ORIGINAL_BY_ID, CATEGORY_LABEL, gameLabel, type GameMeta } from '@/lib/games';
 import { useSlots } from '@/lib/slots';
 import { useStore } from '@/lib/store';
 import { api } from '@/lib/api';
@@ -39,6 +40,8 @@ function Clock() {
 /* ------------------------------------------------------------------ hero */
 function Hero() {
   const user = useStore((s) => s.user);
+  const slots = useSlots();
+  const slotCount = slots?.length ?? 24;
   const openAuth = useStore((s) => s.openAuth);
   const nav = useNavigate();
   return (
@@ -69,18 +72,18 @@ function Hero() {
             </h1>
             <motion.div className="lg:col-span-4 lg:pb-8" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.2, duration: 1, ease: [0.16, 1, 0.3, 1] }}>
               <p className="serif text-[26px] leading-[1.15] text-paper/85 md:text-3xl">
-                Twenty-two games on one ledger. Zero real money. Every outcome is signed <span className="text-acid">before</span> you place the bet.
+                Fifty games on one ledger. Zero real money. Every outcome is signed <span className="text-acid">before</span> you place the bet.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
-                <Button size="lg" magnetic data-cursor="ENTER" label={user ? 'Enter the floor →' : 'Claim 1,000 coins →'} onClick={() => (user ? nav('/slots') : openAuth('register'))} />
+                <Button size="lg" magnetic data-cursor="ENTER" label={user ? 'Enter the floor →' : 'Claim 1,000 coins →'} onClick={() => (user ? nav('/games') : openAuth('register'))} />
                 <Button size="lg" variant="line" label="How it's fair" onClick={() => document.getElementById('fair')?.scrollIntoView({ behavior: 'smooth' })} />
               </div>
             </motion.div>
           </div>
           <motion.div initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 1, duration: 1.4, ease: [0.76, 0, 0.24, 1] }} className="mt-8 h-px origin-left bg-paper/15" />
           <div className="label mt-3 grid grid-cols-2 gap-2 text-paper/40 md:grid-cols-4">
-            <span>08 originals</span>
-            <span>14 slot machines</span>
+            <span>{String(ORIGINALS.length).padStart(2, '0')} originals</span>
+            <span>{slotCount} slot machines</span>
             <span className="max-md:hidden">RTP up to 99.00%</span>
             <span className="flex items-center justify-end gap-2 max-md:hidden">
               Scroll <motion.span animate={{ y: [0, 5, 0] }} transition={{ repeat: Infinity, duration: 1.6 }}>↓</motion.span>
@@ -93,6 +96,7 @@ function Hero() {
 }
 
 /* ------------------------------------------------------------------ originals (pinned horizontal) */
+const FEATURED = ['mines', 'crash', 'blackjack', 'roulette', 'tower', 'plinko', 'crossing', 'hilo', 'limbo', 'keno'];
 function OriginalCard({ g }: { g: GameMeta }) {
   const [hover, setHover] = useState(false);
   return (
@@ -104,7 +108,7 @@ function OriginalCard({ g }: { g: GameMeta }) {
       className="group relative flex h-[min(68vh,600px)] w-[min(82vw,400px)] shrink-0 flex-col border border-paper/12 transition-colors duration-500 hover:border-acid/70"
     >
       <div className="label flex items-center justify-between border-b border-paper/10 bg-ink-1 px-4 py-3 text-paper/45">
-        <span className="flex items-center gap-2"><span className="text-paper/80">{g.index}</span> / 08</span>
+        <span className="flex items-center gap-2"><span className="text-paper/80">{g.index}</span> / {ORIGINALS.length}</span>
         {g.tag && <span className="bg-paper px-1.5 py-0.5 font-bold text-ink-0">{g.tag}</span>}
         <span>max {g.max}</span>
       </div>
@@ -117,7 +121,7 @@ function OriginalCard({ g }: { g: GameMeta }) {
         <div className="display text-[clamp(3.2rem,5vw,4.6rem)] transition-[font-stretch] duration-700 ease-[cubic-bezier(.16,1,.3,1)] group-hover:[font-stretch:80%]">{g.name}</div>
         <p className="serif mt-1 text-xl leading-tight text-paper/65">{g.tagline}</p>
         <div className="label mt-4 flex items-center justify-between text-paper/40">
-          <span>RTP 99.00%</span>
+          <span>RTP {g.rtp ?? '99.00%'}</span>
           <span className="flex items-center gap-2 text-paper transition-colors group-hover:text-acid">
             Play <Icon.arrow size={14} className="transition-transform duration-500 group-hover:translate-x-1" />
           </span>
@@ -152,20 +156,88 @@ function Originals() {
           <div>
             <h2 className="display text-[clamp(4rem,9vw,8.5rem)]">The<br />Originals</h2>
             <p className="serif mt-5 max-w-sm text-2xl leading-tight text-paper/70">
-              Eight games built in-house. Outcomes computed server-side, animated here — scroll sideways to browse.
+              Twenty-six games built in-house. Here are ten to start with — outcomes computed server-side, animated here.
             </p>
           </div>
           <div className="label flex items-center gap-3 text-paper/40">
             <span className="h-px w-16 bg-paper/30" /> drag your wheel
           </div>
         </div>
-        {ORIGINALS.map((g) => (
+        {FEATURED.map((id) => ORIGINAL_BY_ID[id]).map((g) => (
           <div key={g.id} className="snap-start">
             <OriginalCard g={g} />
           </div>
         ))}
+        <Link
+          to="/games"
+          data-cursor="ALL"
+          className="group relative flex h-[min(68vh,600px)] w-[min(82vw,400px)] shrink-0 snap-start flex-col justify-between overflow-hidden border border-paper/12 bg-acid p-5 text-ink-0"
+        >
+          <span className="absolute inset-0 origin-bottom scale-y-0 bg-paper transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] group-hover:scale-y-100" />
+          <div className="label relative flex justify-between opacity-60"><span>The whole floor</span><span>/ 50</span></div>
+          <div className="relative">
+            <div className="display text-[clamp(6rem,11vw,10rem)] leading-[0.8]">All<br />{ORIGINALS.length}</div>
+            <p className="serif mt-3 text-2xl leading-tight opacity-75">Card room, tables, cash-out ladders and instant games — plus every slot cabinet.</p>
+          </div>
+          <div className="relative flex items-center justify-between">
+            <span className="label font-bold">Open the catalogue</span>
+            <Icon.arrow size={28} className="transition-transform duration-500 group-hover:translate-x-2" />
+          </div>
+        </Link>
         <div className="w-4 shrink-0" />
       </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ card room & tables (hover-reveal index) */
+function TableIndex() {
+  const games = ORIGINALS.filter((g) => g.cat === 'cards' || g.cat === 'table');
+  const [cur, setCur] = useState<GameMeta | null>(null);
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const sx = useSpring(x, { stiffness: 180, damping: 22, mass: 0.6 });
+  const sy = useSpring(y, { stiffness: 180, damping: 22, mass: 0.6 });
+  const fine = typeof matchMedia !== 'undefined' && matchMedia('(pointer: fine)').matches;
+  return (
+    <section className="mx-auto mt-32 max-w-[1680px] px-4 md:px-8">
+      <SectionHead index="02" title="Card room & tables" aside="Blackjack, baccarat, poker, roulette, sic bo. The classics, dealt by a seeded deck you can audit." />
+      <ul
+        className="relative mt-8 border-t border-paper/10"
+        onPointerMove={(e) => {
+          x.set(e.clientX);
+          y.set(e.clientY);
+        }}
+        onPointerLeave={() => setCur(null)}
+      >
+        {games.map((g, i) => (
+          <motion.li key={g.id} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ delay: i * 0.05, duration: 0.7, ease: [0.16, 1, 0.3, 1] }} className="border-b border-paper/10">
+            <Link to={g.path} data-cursor="PLAY" onPointerEnter={() => setCur(g)} className="group relative flex items-baseline gap-4 overflow-hidden py-4 md:gap-8 md:py-5">
+              <span className="absolute inset-0 origin-left scale-x-0 bg-paper transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] group-hover:scale-x-100" />
+              <span className="label relative w-10 text-paper/35 transition-colors group-hover:text-ink-0">{g.index}</span>
+              <span className="display relative text-[clamp(2.6rem,7vw,6.5rem)] leading-[0.9] transition-[color,font-stretch] duration-700 ease-[cubic-bezier(.16,1,.3,1)] group-hover:text-ink-0 group-hover:[font-stretch:100%]">{g.name}</span>
+              <span className="serif relative hidden flex-1 text-2xl text-paper/50 transition-colors group-hover:text-ink-0/70 lg:block">{g.tagline}</span>
+              <span className="label relative ml-auto text-right text-paper/40 transition-colors group-hover:text-ink-0">
+                {CATEGORY_LABEL[g.cat]}
+                <br />
+                RTP {g.rtp ?? '99%'} · max {g.max}
+              </span>
+            </Link>
+          </motion.li>
+        ))}
+      </ul>
+      {fine && (
+        <motion.div
+          className="pointer-events-none fixed left-0 top-0 z-[40] h-[280px] w-[240px] -translate-x-1/2 -translate-y-1/2"
+          style={{ x: sx, y: sy }}
+          animate={{ opacity: cur ? 1 : 0, scale: cur ? 1 : 0.6, rotate: cur ? -4 : 0 }}
+          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <div className="absolute inset-0 rounded-[4px] border border-ink-0/20 bg-ink-1 shadow-[0_30px_70px_-20px_rgba(0,0,0,.8)]" />
+          {cur && <ObjectView kind={cur.model} active bg="#0d0d10" className="absolute inset-[6px]" distance={5.2} />}
+          <div className="label absolute inset-x-0 bottom-2 text-center text-paper/50">{cur?.name}</div>
+        </motion.div>
+      )}
     </section>
   );
 }
@@ -203,18 +275,20 @@ export default function Home() {
         <Originals />
       </div>
 
+      <TableIndex />
+
       <section className="mx-auto mt-32 max-w-[1680px] px-4 md:px-8">
         <SectionHead
-          index="02"
+          index="03"
           title="Slot machines"
-          aside="Fourteen cabinets with real cylindrical reels, tumbles, free spins and stacking multipliers."
+          aside={`${slots?.length ?? 24} cabinets with real cylindrical reels, connected clusters, expanding and sticky wilds, free spins and stacking multipliers.`}
           meta={<Link to="/slots" className="group flex items-center gap-2 text-paper/70 hover:text-acid">View all <Icon.arrowUpRight size={14} /></Link>}
         />
       </section>
       <div className="mt-6">{slots && slots.length > 0 && <SlotRing slots={slots} />}</div>
 
       <section id="fair" className="mx-auto mt-32 max-w-[1680px] px-4 md:px-8">
-        <SectionHead index="03" title="Signed. Sealed." aside="The server commits to a hashed seed first. You add yours. Every result is pure arithmetic you can re-run." />
+        <SectionHead index="04" title="Signed. Sealed." aside="The server commits to a hashed seed first. You add yours. Every result is pure arithmetic you can re-run." />
         <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_2.2fr]">
           <div className="serif space-y-4 text-xl leading-snug text-paper/70">
             <p><span className="label mr-2 not-italic text-acid">01</span>Before you play we publish <em>sha256(serverSeed)</em>. We can't change it afterwards without you noticing.</p>
@@ -226,7 +300,7 @@ export default function Home() {
       </section>
 
       <section className="mx-auto mt-32 max-w-[1680px] px-4 md:px-8">
-        <SectionHead index="04" title="The board" aside="Numbers straight off the ledger. They flip as the night goes on." />
+        <SectionHead index="05" title="The board" aside="Numbers straight off the ledger. They flip as the night goes on." />
         <div className="mt-8 grid gap-px bg-paper/10 sm:grid-cols-2 xl:grid-cols-4">
           {[
             { k: 'Players', v: String(stats?.users ?? 0) },
@@ -254,7 +328,7 @@ export default function Home() {
       </section>
 
       <section className="mx-auto mt-32 max-w-[1680px] px-4 md:px-8">
-        <SectionHead index="05" title="Live floor" aside="Every settled bet, as it happens." />
+        <SectionHead index="06" title="Live floor" aside="Every settled bet, as it happens." />
         <div className="mt-8 grid gap-4 xl:grid-cols-[1.6fr_1fr]">
           <LiveTable limit={12} />
           <div className="panel rounded-[4px]">

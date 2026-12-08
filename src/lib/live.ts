@@ -8,6 +8,11 @@ export type LiveBet = { id: number; user: string; game: string; amount: number; 
 type LiveState = { bets: LiveBet[]; online: number; connected: boolean };
 export const useLive = create<LiveState>(() => ({ bets: [], online: 0, connected: false }));
 
+export type ChatMsg = { id: number; user: string; role: string; level: number; kind: 'msg' | 'system'; text: string; time: number };
+type ChatState = { msgs: ChatMsg[]; open: boolean; unread: number };
+export const useChat = create<ChatState>(() => ({ msgs: [], open: false, unread: 0 }));
+export const setChatOpen = (open: boolean) => useChat.setState(open ? { open, unread: 0 } : { open });
+
 let started = false;
 export function startLive() {
   if (started) return;
@@ -17,6 +22,24 @@ export function startLive() {
     es.addEventListener('init', (e) => {
       const d = JSON.parse((e as MessageEvent).data);
       useLive.setState({ bets: d.bets, online: d.online, connected: true });
+      if (Array.isArray(d.chat)) useChat.setState({ msgs: d.chat });
+    });
+    es.addEventListener('chat', (e) => {
+      const m = JSON.parse((e as MessageEvent).data) as ChatMsg;
+      useChat.setState((s) => ({
+        msgs: [...s.msgs.filter((x) => x.id !== m.id), m].slice(-120),
+        unread: s.open ? 0 : Math.min(99, s.unread + 1),
+      }));
+    });
+    es.addEventListener('chat_delete', (e) => {
+      const { id } = JSON.parse((e as MessageEvent).data);
+      useChat.setState((s) => ({ msgs: s.msgs.filter((m) => m.id !== id) }));
+    });
+    es.addEventListener('chat_clear', () => useChat.setState({ msgs: [], unread: 0 }));
+    es.addEventListener('config', (e) => {
+      const d = JSON.parse((e as MessageEvent).data);
+      const c = useStore.getState().config;
+      if (c) useStore.setState({ config: { ...c, ...d } });
     });
     es.addEventListener('bet', (e) => {
       const b = JSON.parse((e as MessageEvent).data) as LiveBet;

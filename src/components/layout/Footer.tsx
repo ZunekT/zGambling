@@ -14,10 +14,10 @@ export function Footer() {
           </p>
         </div>
         <div>
-          <div className="label mb-3 text-paper/40">Originals</div>
-          <ul className="space-y-1.5">
+          <div className="label mb-3 text-paper/40">Originals · {ORIGINALS.length}</div>
+          <ul className="columns-2 gap-4 space-y-1.5">
             {ORIGINALS.map((g) => (
-              <li key={g.id}>
+              <li key={g.id} className="break-inside-avoid">
                 <Link to={g.path} className="group text-sm text-paper/70 hover:text-paper"><RollText text={g.name} /></Link>
               </li>
             ))}
@@ -26,7 +26,7 @@ export function Footer() {
         <div>
           <div className="label mb-3 text-paper/40">Floor</div>
           <ul className="space-y-1.5">
-            {[['/slots', 'Slots'], ['/leaderboard', 'Ranking'], ['/profile', 'Fairness & seeds']].map(([to, l]) => (
+            {[['/games', 'All games'], ['/slots', 'Slots'], ['/leaderboard', 'Ranking'], ['/profile', 'Level, fairness & seeds']].map(([to, l]) => (
               <li key={to}><Link to={to} className="group text-sm text-paper/70 hover:text-paper"><RollText text={l} /></Link></li>
             ))}
           </ul>

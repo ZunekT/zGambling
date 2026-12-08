@@ -9,6 +9,8 @@ import { Ticker } from './Ticker';
 import { Cursor } from './Cursor';
 import { AuthModal } from './AuthModal';
 import { BigWinOverlay } from '../BigWin';
+import { LevelUpLayer } from '../LevelUp';
+import { ChatDrawer } from './ChatDrawer';
 import { lenisHolder, stageClock, useScene, type WorldMode } from '@/three/state';
 import { ORIGINALS } from '@/lib/games';
 
@@ -18,6 +20,7 @@ const FxCanvas = lazy(() => import('@/three/Fx'));
 export function routeInfo(pathname: string): { key: string; title: string; index: string; mode: WorldMode } {
   if (pathname === '/') return { key: '/', title: 'Lobby', index: '00', mode: 'home' };
   if (pathname === '/slots') return { key: pathname, title: 'Slots', index: 'S', mode: 'lobby' };
+  if (pathname === '/games') return { key: pathname, title: 'Games', index: 'G', mode: 'lobby' };
   if (pathname.startsWith('/slots/')) {
     const name = pathname.slice(7).split('-').map((w) => w[0]?.toUpperCase() + w.slice(1)).join(' ');
     return { key: pathname, title: name, index: 'S', mode: 'game' };
@@ -152,9 +155,11 @@ export function AppLayout() {
       </div>
       <TopBar menuOpen={menu} onMenu={() => setMenu((m) => !m)} />
       <MenuOverlay open={menu} onClose={() => setMenu(false)} />
+      <ChatDrawer />
       <Ticker />
       <AuthModal />
       <BigWinOverlay />
+      <LevelUpLayer />
       {fonts && (
         <Suspense fallback={null}>
           <FxCanvas />

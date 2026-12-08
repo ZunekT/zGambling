@@ -19,9 +19,11 @@ import { clean, shade, symbolColor } from '@/lib/symbols';
 import { sfx } from '@/lib/sound';
 import { fx } from '@/three/fxBus';
 import { useScene } from '@/three/state';
+import { usePrefs } from '@/lib/prefs';
 
-type Win = { sym: string; count: number; line?: number; ways?: number; win: number; pos: [number, number][]; scatter?: boolean };
-type Step = { grid: string[][]; wins: Win[]; win: number };
+type Win = { sym: string; count: number; line?: number; ways?: number; win: number; pos: [number, number][]; scatter?: boolean; mult?: number };
+type WildMult = { pos: [number, number]; value: number };
+type Step = { grid: string[][]; wins: Win[]; win: number; pre?: string[][]; expanded?: number[]; wildMults?: WildMult[]; sticky?: [number, number][]; cascade?: number };
 type Spin = { steps: Step[]; win: number; mult?: number; scatters: number; mults?: { pos: [number, number]; value: number }[]; multSum?: number; retrigger?: number };
 type SpinResult = { multiplier: number; scale: number; base: Spin; freeSpins: Spin[] | null; freeSpinsAwarded: number; capped: boolean; payout: number; amount: number; balance: number };
 
@@ -48,6 +50,7 @@ export default function SlotGame() {
   const all = useSlots();
   useEffect(() => {
     api<SlotConfig>(`/slots/${id}`).then(setCfg).catch(() => {});
+    if (id) usePrefs.getState().trackPlay(`slot:${id}`);
   }, [id]);
   if (!cfg) return <PageLoader />;
   const idx = all?.findIndex((s) => s.id === cfg.id) ?? 0;
@@ -63,7 +66,9 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
 
   const byId = useMemo(() => Object.fromEntries(cfg.symbols.map((s) => [s.id, s])) as Record<string, SlotSymbol>, [cfg]);
   const pool = useMemo(() => cfg.symbols.filter((s) => !s.mult), [cfg]);
-  const cluster = cfg.mode === 'cluster';
+  /** tumbling grid (pay-anywhere or connected clusters) instead of cylinder reels */
+  const cluster = cfg.mode === 'cluster' || cfg.mode === 'adjacent';
+  const wildSym = useMemo(() => cfg.symbols.find((s) => s.wild), [cfg]);
   const t = cfg.theme;
   const randomGrid = useCallback(
     () => Array.from({ length: cfg.reels }, () => Array.from({ length: cfg.rows }, () => pool[Math.floor(Math.random() * Math.max(1, pool.length - 2))].id)),
@@ -82,6 +87,12 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
   const [banner, setBanner] = useState<null | { title: string; sub?: string }>(null);
   const [fs, setFs] = useState<null | { left: number; total: number; win: number; mult?: number }>(null);
   const [multBadges, setMultBadges] = useState<{ pos: [number, number]; value: number }[]>([]);
+  const [expanded, setExpanded] = useState<{ reel: number; row: number }[]>([]);
+  const [wildBadges, setWildBadges] = useState<WildMult[]>([]);
+  const [sticky, setSticky] = useState<[number, number][]>([]);
+  const [cascade, setCascade] = useState(1);
+  const stickyCount = useRef(0);
+  const fav = usePrefs((s) => s.favs.includes(`slot:${cfg.id}`));
   const [turbo, setTurbo] = useState(() => localStorage.getItem('zg_turbo') === '1');
   const [autoLeft, setAutoLeft] = useState(0);
   const [autoCount, setAutoCount] = useState(10);
@@ -91,7 +102,7 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
 
   const [wrapRef, width] = useElementWidth<HTMLDivElement>();
   const markers = cfg.mode === 'lines' && cfg.reels === 5;
-  const cellH = Math.floor(Math.min(cluster ? 96 : 140, (width - (markers ? 84 : 24)) / cfg.reels));
+  const cellH = Math.floor(Math.min(cluster ? (cfg.rows >= 7 ? 84 : 96) : 140, (width - (markers ? 84 : 24)) / cfg.reels));
   const speed = turbo ? 0.45 : 1;
   const geom = useMemo(() => (cluster ? null : rowGeometry(cfg.rows, cellH)), [cluster, cfg.rows, cellH]);
   useEffect(() => localStorage.setItem('zg_turbo', turbo ? '1' : '0'), [turbo]);
@@ -123,7 +134,7 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
     <span className="flex items-center gap-2">
       {w.line !== undefined ? `Line ${w.line + 1}` : w.scatter ? 'Scatter' : w.ways ? `${w.ways} ways` : 'Cluster'} ·
       <span className="inline-flex h-5 w-5 items-center justify-center"><Minted text={clean(byId[w.sym]?.e) || byId[w.sym]?.t || '?'} color={symbolColor(cfg, byId[w.sym])} size={16} font={byId[w.sym]?.t ? 'serif' : 'glyph'} /></span>
-      × {w.count} · pays <span className="text-acid">{fmt(w.win * scale * bet)}</span>
+      × {w.count}{w.mult ? ` · wild ×${w.mult}` : ''} · pays <span className="text-acid">{fmt(w.win * scale * bet)}</span>
     </span>
   );
   const lastScale = useRef(1);
@@ -144,12 +155,34 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
     const fsMult = inFs ? spin.mult ?? 1 : 1;
     let paid = 0;
     if (!cluster) {
-      const step = spin.steps[0];
+      const step = spin.steps[0] as Step;
       sfx.whoosh();
-      setGrid(step.grid);
+      setExpanded([]);
+      setWildBadges([]);
+      setGrid(step.pre ?? step.grid);
       setSpinId((s) => s + 1);
       const dur = 0.62 * speed + (cfg.reels - 1) * 0.16 * speed + 0.2;
       await sleep(dur * 1000);
+      if (inFs && step.sticky) {
+        if (step.sticky.length > stickyCount.current) sfx.gem();
+        stickyCount.current = step.sticky.length;
+        setSticky(step.sticky);
+      }
+      if (step.pre && step.expanded?.length) {
+        const pre = step.pre;
+        setExpanded(step.expanded.map((reel) => ({ reel, row: Math.max(0, pre[reel].findIndex((id) => byId[id]?.wild)) })));
+        sfx.bigWin();
+        useScene.getState().flash(t.glow);
+        setMsg(<span>Wild expands{step.expanded.length > 1 ? ` on ${step.expanded.length} reels` : ''}</span>);
+        await sleep(560 * speed);
+        setGrid(step.grid);
+        await sleep(300 * speed);
+      }
+      if (step.wildMults?.length) {
+        setWildBadges(step.wildMults);
+        sfx.gem();
+        await sleep(480 * speed);
+      }
       if (step.wins.length) {
         setHighlight(step.wins);
         paid = step.win * scale * bet * fsMult;
@@ -169,11 +202,14 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
         await sleep(700 * speed);
       }
       if (!step.wins.length) break;
+      const casc = (step as Step).cascade ?? 1;
+      setCascade(casc);
+      if (casc > 1) useScene.getState().flash(t.glow);
       setHighlight(step.wins);
       sfx.win();
       paid += step.win * scale * bet;
       setShownWin((w) => w + step.win * scale * bet);
-      setMsg(<span>Tumble {i + 1} · pays <span className="text-acid">{fmt(step.win * scale * bet)}</span></span>);
+      setMsg(<span>Tumble {i + 1}{casc > 1 ? ` · cascade ×${casc}` : ''} · pays <span className="text-acid">{fmt(step.win * scale * bet)}</span></span>);
       await sleep(850 * speed);
       const next = spin.steps[i + 1];
       if (!next) break;
@@ -218,6 +254,7 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
     setBusy(true);
     setShownWin(0);
     setWins([]);
+    setCascade(1);
     setMsg(<span>Good luck<motion.span animate={{ opacity: [0, 1, 0] }} transition={{ repeat: Infinity, duration: 1 }}>…</motion.span></span>);
     sfx.bet();
     try {
@@ -230,7 +267,7 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
       let finalWins = r.base.steps[r.base.steps.length - 1]?.wins.length ? r.base.steps.flatMap((s) => s.wins) : [];
       if (r.freeSpins?.length) {
         await sleep(400 * speed);
-        setBanner({ title: `${cfg.fs?.spins} free spins`, sub: cfg.fs?.mult ? `Every win ×${cfg.fs.mult}` : 'Multipliers stack up' });
+        setBanner({ title: `${cfg.fs?.spins} free spins`, sub: fsSub(cfg) });
         sfx.bigWin();
         useScene.getState().flash(t.glow);
         useScene.getState().warp();
@@ -262,6 +299,9 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
         await sleep(1600);
         setBanner(null);
         setFs(null);
+        setSticky([]);
+        stickyCount.current = 0;
+        setCascade(1);
       }
       setShownWin(r.payout);
       setBalance(r.balance);
@@ -336,6 +376,15 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
           <button onClick={() => setPayOpen(true)} className="flex items-center gap-1.5 text-paper/80 hover:text-acid">
             <Icon.info size={14} /> Paytable
           </button>
+          <button
+            onClick={() => {
+              sfx.click();
+              usePrefs.getState().toggleFav(`slot:${cfg.id}`);
+            }}
+            className={cn('flex items-center gap-1.5 hover:text-acid', fav ? 'text-acid' : 'text-paper/80')}
+          >
+            {fav ? <Icon.starFill size={14} /> : <Icon.star size={14} />} {fav ? 'Saved' : 'Save'}
+          </button>
         </div>
       </div>
 
@@ -362,6 +411,14 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
             <h1 className="display text-[clamp(2.6rem,5vw,4.4rem)]" style={{ textShadow: `0 0 40px ${t.glow}55` }}>{cfg.name}</h1>
             <div className="serif text-xl text-paper/55">{cfg.tagline}</div>
           </div>
+          <AnimatePresence>
+            {cascade > 1 && (
+              <motion.div key={cascade} initial={{ scale: 1.6, opacity: 0, rotate: -8 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} exit={{ opacity: 0, scale: 0.8 }} transition={{ type: 'spring', stiffness: 420, damping: 16 }} className="rounded-[3px] border px-4 py-2" style={{ borderColor: t.glow, boxShadow: `0 0 30px ${t.glow}66` }}>
+                <div className="label text-paper/50">Cascade</div>
+                <div className="display text-4xl" style={{ color: t.glow }}>×{cascade}</div>
+              </motion.div>
+            )}
+          </AnimatePresence>
           <AnimatePresence>
             {fs && (
               <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} className="rounded-[3px] px-4 py-2 text-ink-0" style={{ background: t.accent }}>
@@ -442,6 +499,64 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
                 </div>
               )}
 
+              {/* sticky wilds held in place during free spins */}
+              {!cluster && wildSym && (
+                <AnimatePresence>
+                  {sticky.map(([r, c]) => (
+                    <motion.div
+                      key={`st${r}:${c}`}
+                      className="pointer-events-none absolute z-[4]"
+                      style={{ left: r * cellH, top: rowY(c) - rowH(c) / 2, width: cellH, height: rowH(c) }}
+                      initial={{ scale: 1.35, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ opacity: 0, scale: 0.8 }}
+                      transition={{ type: 'spring', stiffness: 420, damping: 18 }}
+                    >
+                      <div className="absolute inset-[4%] grid place-items-center overflow-hidden rounded-[4px] p-[6%]" style={{ background: `linear-gradient(180deg, ${shade(t.to, 0.7)}, ${shade(t.to, 0.35)})`, boxShadow: `0 0 0 2px ${t.glow}, 0 0 26px ${t.glow}99` }}>
+                        <SymbolView s={wildSym} size={Math.min(cellH, rowH(c))} cfg={cfg} />
+                      </div>
+                      <span className="label absolute left-[8%] top-[8%] rounded-[2px] px-1 text-[9px] font-bold text-ink-0" style={{ background: t.glow }}>Sticky</span>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              )}
+
+              {/* expanding wilds: the wild grows from where it landed to cover the reel */}
+              <AnimatePresence>
+                {expanded.map((e) => (
+                  <motion.div
+                    key={`x${e.reel}`}
+                    className="pointer-events-none absolute top-0 z-[5]"
+                    style={{ left: e.reel * cellH, width: cellH, height: boardH, transformOrigin: `50% ${rowY(e.row)}px` }}
+                    initial={{ scaleY: rowH(e.row) / boardH, opacity: 0.4 }}
+                    animate={{ scaleY: 1, opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.55 * speed, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    <div className="absolute inset-[3px] rounded-[4px]" style={{ boxShadow: `0 0 0 2px ${t.accent}, 0 0 40px ${t.glow}aa, inset 0 0 36px ${t.glow}55`, background: `linear-gradient(180deg, ${t.glow}26, transparent 30%, transparent 70%, ${t.glow}26)` }} />
+                    <motion.div className="absolute inset-x-[3px] h-1/3" style={{ background: `linear-gradient(180deg, transparent, ${t.accent}40, transparent)` }} animate={{ top: ['-33%', '100%'] }} transition={{ duration: 1.3, repeat: Infinity, ease: 'linear' }} />
+                    <span className="label absolute inset-x-0 bottom-1.5 text-center text-[10px] font-bold" style={{ color: t.accent }}>Wild reel</span>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+
+              {/* wild multipliers */}
+              <AnimatePresence>
+                {wildBadges.map((m, i) => (
+                  <motion.div
+                    key={`wm${m.pos[0]}:${m.pos[1]}`}
+                    className="pointer-events-none absolute z-[6] flex items-end justify-end p-[6%]"
+                    style={{ left: m.pos[0] * cellH, top: rowY(m.pos[1]) - rowH(m.pos[1]) / 2, width: cellH, height: rowH(m.pos[1]) }}
+                    initial={{ scale: 0, rotate: -35 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    exit={{ scale: 0, opacity: 0 }}
+                    transition={{ type: 'spring', stiffness: 520, damping: 14, delay: i * 0.08 }}
+                  >
+                    <span className="display rounded-[2px] px-1.5 text-[clamp(1.2rem,2.4vw,1.9rem)] leading-tight text-ink-0" style={{ background: t.accent, boxShadow: `0 0 18px ${t.glow}` }}>×{m.value}</span>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+
               {/* cluster multipliers */}
               <AnimatePresence>
                 {multBadges.map((m, i) => (
@@ -482,7 +597,7 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
               {msg ?? <span className="text-paper/40">Place your bet · Space to spin</span>}
             </motion.div>
           </AnimatePresence>
-          <div className="label hidden text-paper/30 sm:block">{cfg.fs ? `${cfg.fs.trigger}+ scatters = ${cfg.fs.spins} free spins` : 'Classic · no features'}</div>
+          <div className="label hidden text-right text-paper/30 sm:block">{featureLine(cfg)}</div>
         </div>
       </div>
 
@@ -599,6 +714,11 @@ function Paytable({ cfg }: { cfg: SlotConfig }) {
         {cfg.mode === 'lines' && `${cfg.lines?.length} fixed lines pay left to right.`}
         {cfg.mode === 'ways' && `${cfg.ways} ways — adjacent reels from the left, any row.`}
         {cfg.mode === 'cluster' && 'Eight or more of a symbol anywhere pays; winners tumble away and chains continue.'}
+        {cfg.mode === 'adjacent' && 'Five or more identical symbols touching horizontally or vertically form a cluster; winners tumble away and chains continue.'}
+        {cfg.expandWild && ' A wild that lands expands to cover its whole reel.'}
+        {cfg.wildMult && ` Wilds carry a random ×${Math.min(...cfg.wildMult)}–×${Math.max(...cfg.wildMult)} multiplier for every win they complete.`}
+        {cfg.stickyWilds && ' During free spins every wild that lands stays in place until the feature ends.'}
+        {cfg.cascadeMult && ` Each consecutive cascade raises the win multiplier by one (×1, ×2, ×3…)${cfg.cascadeBase ? '' : ' during free spins'}.`}
         {cfg.fs && ` ${cfg.fs.trigger}+ scatters award ${cfg.fs.spins} free spins${cfg.fs.mult ? `, every win ×${cfg.fs.mult}` : ''}.`}
       </p>
       <div className="grid gap-px bg-paper/10 sm:grid-cols-2">
@@ -616,7 +736,7 @@ function Paytable({ cfg }: { cfg: SlotConfig }) {
                 ) : s.pays ? (
                   Object.entries(s.pays).map(([k, v]) => (
                     <div key={k} className="flex justify-between border-b border-paper/[.05] py-0.5 last:border-0">
-                      <span className="text-paper/40">{cfg.mode === 'cluster' && !s.scatter ? `${k}+` : `${k}×`}</span>
+                      <span className="text-paper/40">{isTumble(cfg) && !s.scatter ? `${k}+` : `${k}×`}</span>
                       <span className="font-semibold">{v}×</span>
                     </div>
                   ))
@@ -628,4 +748,19 @@ function Paytable({ cfg }: { cfg: SlotConfig }) {
       </div>
     </div>
   );
+}
+
+const isTumble = (cfg: SlotConfig) => cfg.mode === 'cluster' || cfg.mode === 'adjacent';
+
+function fsSub(cfg: SlotConfig) {
+  if (cfg.fs?.mult) return `Every win ×${cfg.fs.mult}${cfg.expandWild ? ' · wilds expand' : cfg.wildMult ? ' · wild multipliers' : ''}`;
+  if (cfg.stickyWilds) return 'Every wild sticks until the end';
+  if (cfg.cascadeMult) return 'Cascades multiply every win';
+  return 'Multipliers stack up';
+}
+
+function featureLine(cfg: SlotConfig) {
+  const extra = (cfg.features ?? []).filter((f) => !['Free spins', 'Pay anywhere', 'Connected clusters'].includes(f));
+  const parts = [cfg.fs && `${cfg.fs.trigger}+ scatters = ${cfg.fs.spins} free spins`, ...extra].filter(Boolean);
+  return parts.length ? parts.join(' · ') : 'Classic · no features';
 }

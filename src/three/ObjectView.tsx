@@ -2,7 +2,7 @@ import { PerspectiveCamera, View } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { useLayoutEffect, useRef } from 'react';
 import { useStudioEnv } from './env';
-import { MODELS, type ModelKind } from './models';
+import { MODELS, type ModelKind } from './registry';
 
 export function ViewLights({ intensity = 1 }: { intensity?: number }) {
   const env = useStudioEnv();

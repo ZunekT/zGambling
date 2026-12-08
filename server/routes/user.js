@@ -70,7 +70,13 @@ userRoutes.post('/fair/rotate', requireAuth, (req, res) => {
 // ---- public ----
 userRoutes.get('/config', (_req, res) => {
   const s = getSettings();
-  res.json({ minBet: s.minBet, maxBet: s.maxBet, dailyBonus: s.dailyBonus, announcement: s.announcement, disabledGames: s.disabledGames });
+  res.json({ minBet: s.minBet, maxBet: s.maxBet, dailyBonus: s.dailyBonus, announcement: s.announcement, disabledGames: s.disabledGames, chatEnabled: s.chatEnabled });
+});
+
+userRoutes.get('/stats/games', (_req, res) => {
+  const since = Date.now() - 7 * 24 * 3600 * 1000;
+  const rows = db.prepare('SELECT game, COUNT(*) AS bets, COALESCE(MAX(multiplier),0) AS best FROM bets WHERE created_at > ? GROUP BY game').all(since);
+  res.json(Object.fromEntries(rows.map((r) => [r.game, { bets: r.bets, best: r.best }])));
 });
 
 userRoutes.get('/leaderboard', (_req, res) => {

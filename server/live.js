@@ -1,6 +1,9 @@
-// Server-sent events: live bet feed + online counter.
+// Server-sent events: live bet feed, online counter, chat, announcements.
 const clients = new Set();
 const recent = [];
+let chatSource = () => [];
+
+export const setChatSource = (fn) => (chatSource = fn);
 
 export function liveHandler(req, res) {
   res.writeHead(200, {
@@ -9,7 +12,7 @@ export function liveHandler(req, res) {
     Connection: 'keep-alive',
     'X-Accel-Buffering': 'no',
   });
-  res.write(`event: init\ndata: ${JSON.stringify({ bets: recent, online: clients.size + 1 })}\n\n`);
+  res.write(`event: init\ndata: ${JSON.stringify({ bets: recent, online: clients.size + 1, chat: chatSource() })}\n\n`);
   clients.add(res);
   broadcastOnline();
   const ping = setInterval(() => res.write(': ping\n\n'), 25000);
@@ -20,7 +23,7 @@ export function liveHandler(req, res) {
   });
 }
 
-function send(event, data) {
+export function broadcast(event, data) {
   const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const c of clients) c.write(msg);
 }
@@ -30,14 +33,14 @@ function broadcastOnline() {
   if (onlineTimer) return;
   onlineTimer = setTimeout(() => {
     onlineTimer = null;
-    send('online', { online: clients.size });
+    broadcast('online', { online: clients.size });
   }, 500);
 }
 
 export function pushBet(bet) {
   recent.unshift(bet);
   if (recent.length > 40) recent.pop();
-  send('bet', bet);
+  broadcast('bet', bet);
 }
 
-export const announce = (data) => send('announcement', data);
+export const announce = (data) => broadcast('announcement', data);

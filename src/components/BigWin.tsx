@@ -9,6 +9,17 @@ import { fmt } from '@/lib/utils';
 type S = { win: null | { amount: number; multiplier: number; game?: string; key: number } };
 const useBig = create<S>(() => ({ win: null }));
 
+/** Runs cb once no big-win overlay is on screen (used to queue other celebrations behind it). */
+export function whenBigWinClear(cb: () => void) {
+  if (!useBig.getState().win) return cb();
+  const off = useBig.subscribe((s) => {
+    if (!s.win) {
+      off();
+      setTimeout(cb, 250);
+    }
+  });
+}
+
 export function showBigWin(amount: number, multiplier: number, game?: string) {
   useBig.setState({ win: { amount, multiplier, game, key: Date.now() } });
 }

@@ -7,7 +7,7 @@ import { GameIcon } from '@/components/ui/Icons';
 import { CoinIcon } from '@/components/ui/Coins';
 import { StretchText } from '@/components/home/StretchText';
 import { ObjectView } from '@/three/ObjectView';
-import type { ModelKind } from '@/three/models';
+import type { ModelKind } from '@/three/registry';
 
 type Board = {
   rich: { username: string; balance: number }[];

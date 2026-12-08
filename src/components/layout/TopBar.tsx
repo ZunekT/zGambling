@@ -13,14 +13,59 @@ import { Coins } from '../ui/Coins';
 import { Icon } from '../ui/Icons';
 import { RollText } from '../ui/RollText';
 import { Logo } from './Logo';
+import { ChatToggle } from './ChatDrawer';
+import { ORIGINALS } from '@/lib/games';
+import { levelInfo, rewardFor } from '@/lib/levels';
 
 const DAY = 86400000;
 const NAV = [
   { to: '/', label: 'Lobby', i: '01', end: true },
-  { to: '/slots', label: 'Slots', i: '02' },
-  { to: '/mines', label: 'Originals', i: '03', match: ['/mines', '/crossing', '/coinflip', '/diamonds', '/plinko', '/limbo', '/dice', '/wheel'] },
+  { to: '/games', label: 'Games', i: '02', match: ['/games', ...ORIGINALS.map((g) => g.path)] },
+  { to: '/slots', label: 'Slots', i: '03' },
   { to: '/leaderboard', label: 'Ranking', i: '04' },
 ];
+
+function LevelBadge() {
+  const wagered = useStore((s) => s.user?.totalWagered ?? 0);
+  const info = levelInfo(wagered);
+  const [tip, setTip] = useState(false);
+  return (
+    <Link
+      to="/profile"
+      onMouseEnter={() => setTip(true)}
+      onMouseLeave={() => setTip(false)}
+      className="relative hidden h-9 items-center gap-2 rounded-[3px] border border-paper/10 bg-ink-0/60 pl-1 pr-2.5 transition hover:border-acid/60 md:flex"
+      aria-label={`Level ${info.level}`}
+    >
+      <span className="relative grid h-7 w-7 place-items-center">
+        <svg viewBox="0 0 28 28" className="absolute inset-0 -rotate-90">
+          <circle cx="14" cy="14" r="12" fill="none" stroke="rgba(236,232,223,.12)" strokeWidth="2.2" />
+          <motion.circle cx="14" cy="14" r="12" fill="none" stroke="#d4ff3a" strokeWidth="2.2" strokeLinecap="round" pathLength={1} strokeDasharray="1 1" animate={{ strokeDashoffset: 1 - info.progress }} transition={{ type: 'spring', stiffness: 80, damping: 18 }} />
+        </svg>
+        <span className="num text-[11px] font-bold">{info.level}</span>
+      </span>
+      <span className="label hidden text-paper/60 xl:block">{info.tier}</span>
+      <AnimatePresence>
+        {tip && (
+          <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} className="absolute right-0 top-full z-50 mt-2 w-60 rounded-[3px] border border-paper/15 bg-ink-1 p-3">
+            <div className="flex items-baseline justify-between">
+              <span className="display text-3xl">Level {info.level}</span>
+              <span className="label text-acid">{info.tier}</span>
+            </div>
+            <div className="mt-2 h-1 overflow-hidden rounded-full bg-paper/10">
+              <div className="h-full bg-acid" style={{ width: `${info.progress * 100}%` }} />
+            </div>
+            <div className="label mt-2 flex justify-between text-paper/45">
+              <span>{info.xp.toLocaleString('en-US')} xp</span>
+              <span>{info.nextXp.toLocaleString('en-US')} next</span>
+            </div>
+            <p className="label mt-2 text-paper/35">Every coin wagered is 1 xp. Level {info.level + 1} pays {rewardFor(info.level + 1)} coins.</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </Link>
+  );
+}
 
 function Bonus() {
   const user = useStore((s) => s.user)!;
@@ -152,8 +197,10 @@ export function TopBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boo
             <span className="h-1.5 w-1.5 animate-blink rounded-full bg-acid" />
             {online} online
           </div>
+          <ChatToggle />
           {user ? (
             <>
+              <LevelBadge />
               <div className="flex h-9 items-center gap-3 rounded-[3px] border border-paper/10 bg-ink-0/60 px-3">
                 <span className="label hidden text-paper/35 sm:block">Bal</span>
                 <Coins value={user.balance} className="text-[13px] font-semibold text-paper" />

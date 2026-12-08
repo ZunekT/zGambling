@@ -12,6 +12,7 @@ import { Coins } from '@/components/ui/Coins';
 import { GameIcon } from '@/components/ui/Icons';
 import { StretchText } from '@/components/home/StretchText';
 import { ObjectView } from '@/three/ObjectView';
+import { TIERS, levelInfo, rewardFor } from '@/lib/levels';
 
 type Bet = { id: number; game: string; amount: number; multiplier: number; payout: number; created_at: number; nonce: number };
 type Stats = { perGame: { game: string; bets: number; wagered: number; paid: number; best: number }[]; curve: { i: number; profit: number }[] };
@@ -39,6 +40,7 @@ export default function Profile() {
     );
 
   const profit = user.totalWon - user.totalWagered;
+  const lv = levelInfo(user.totalWagered);
   const input = 'h-11 w-full border-b border-paper/15 bg-transparent outline-none transition-colors focus:border-acid';
   return (
     <div className="mx-auto max-w-[1500px] px-3 pt-6 md:px-8">
@@ -62,7 +64,45 @@ export default function Profile() {
         </div>
       </div>
 
-      <div className="mt-8 grid gap-px bg-paper/10 sm:grid-cols-2 xl:grid-cols-4">
+      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className="mt-8 grid overflow-hidden rounded-[4px] border border-paper/12 md:grid-cols-[auto_1fr]">
+        <div className="flex items-end gap-4 border-b border-paper/10 bg-acid px-6 py-5 text-ink-0 md:border-b-0 md:border-r">
+          <div>
+            <div className="label opacity-60">Level</div>
+            <div className="display text-[120px] leading-[0.8]">{String(lv.level).padStart(2, '0')}</div>
+          </div>
+          <div className="pb-2">
+            <div className="display text-3xl leading-none">{lv.tier}</div>
+            <div className="label mt-1 opacity-60">{lv.xp.toLocaleString('en-US')} xp</div>
+          </div>
+        </div>
+        <div className="flex flex-col justify-between gap-5 bg-ink-1/80 p-5">
+          <div>
+            <div className="label flex justify-between text-paper/45">
+              <span>Level {lv.level} · {lv.levelXp.toLocaleString('en-US')} xp</span>
+              <span>Level {lv.level + 1} · {lv.nextXp.toLocaleString('en-US')} xp · +{rewardFor(lv.level + 1)} coins</span>
+            </div>
+            <div className="relative mt-2 h-3 overflow-hidden rounded-[2px] bg-paper/10">
+              <motion.div className="absolute inset-y-0 left-0 bg-acid" initial={{ width: 0 }} animate={{ width: `${lv.progress * 100}%` }} transition={{ delay: 0.5, duration: 1.4, ease: [0.16, 1, 0.3, 1] }} />
+              <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0_9px,rgba(8,8,10,.35)_9px_10px)]" />
+            </div>
+            <div className="label mt-2 text-paper/40">{Math.max(0, lv.nextXp - lv.xp).toLocaleString('en-US')} xp to go · every coin wagered on any game counts</div>
+          </div>
+          <div className="grid grid-cols-3 gap-px bg-paper/10 sm:grid-cols-6">
+            {TIERS.map(([min, name]) => {
+              const reached = lv.level >= min;
+              const current = lv.tier === name;
+              return (
+                <div key={name} className={cn('px-3 py-2', current ? 'bg-paper text-ink-0' : 'bg-ink-1')}>
+                  <div className={cn('label', current ? 'opacity-60' : 'text-paper/35')}>Lv {min}+</div>
+                  <div className={cn('display mt-0.5 text-xl leading-none', !current && (reached ? 'text-paper' : 'text-paper/30'))}>{name}</div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </motion.div>
+
+      <div className="mt-3 grid gap-px bg-paper/10 sm:grid-cols-2 xl:grid-cols-4">
         {[
           { l: 'Bets placed', v: user.betsCount.toLocaleString() },
           { l: 'Wagered', v: fmt(user.totalWagered) },

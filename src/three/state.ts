@@ -54,3 +54,6 @@ export const lenisHolder: { current: { raf: (t: number) => void } | null } = { c
 
 /** Timestamp of the last WebGL frame (lets the DOM fall back to its own RAF if WebGL is unavailable). */
 export const stageClock = { last: 0 };
+
+/** Extra forward speed for the background world (e.g. Crash feeds its live multiplier here). */
+export const worldBoost = { value: 0 };

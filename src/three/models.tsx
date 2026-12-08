@@ -421,17 +421,3 @@ export function ZModel({ active }: ModelProps) {
   return <mesh ref={m} geometry={zGeometry()} material={mat} scale={1.5} />;
 }
 
-export const MODELS = {
-  coinflip: CoinModel,
-  mines: BombModel,
-  crossing: ChickModel,
-  diamonds: GemsModel,
-  dice: DiceModel,
-  limbo: RocketModel,
-  plinko: PlinkoModel,
-  wheel: WheelModel,
-  slots: ReelsModel,
-  chips: ChipsModel,
-  z: ZModel,
-} as const;
-export type ModelKind = keyof typeof MODELS;

@@ -10,7 +10,7 @@ import {
 } from './math.js';
 
 export const originals = Router();
-originals.use(requireAuth);
+originals.use((req, res, next) => (req.method === 'GET' && req.path.endsWith('/table') ? next() : requireAuth(req, res, next)));
 
 // ---------------- Coinflip ----------------
 originals.post('/coinflip', (req, res) => {
@@ -141,7 +141,7 @@ function endMines(user, s, won) {
   const payout = Math.floor(s.amount * mult);
   activeGame.del(user.id, 'mines');
   const fin = finishBet(user, 'mines', s.amount, mult, payout, s.nonce, { mines: s.mines, revealed: s.revealed, minePositions: s.minePositions });
-  return { active: false, won, multiplier: mult, payout: fromCents(payout), minePositions: s.minePositions, revealed: s.revealed, ...fin };
+  return { active: false, won, multiplier: mult, amount: fromCents(s.amount), payout: fromCents(payout), minePositions: s.minePositions, revealed: s.revealed, ...fin };
 }
 
 originals.post('/mines/reveal', (req, res) => {
@@ -222,7 +222,7 @@ function endCrossing(user, s, won) {
   const payout = Math.floor(s.amount * mult);
   activeGame.del(user.id, 'crossing');
   const fin = finishBet(user, 'crossing', s.amount, mult, payout, s.nonce, { difficulty: s.difficulty, step: s.step, deathLane: s.deathLane });
-  return { active: false, won, step: s.step, multiplier: mult, payout: fromCents(payout), deathLane: s.deathLane, ...fin };
+  return { active: false, won, step: s.step, multiplier: mult, amount: fromCents(s.amount), payout: fromCents(payout), deathLane: s.deathLane, ...fin };
 }
 
 originals.post('/crossing/step', (req, res) => {
@@ -249,6 +249,25 @@ originals.post('/crossing/cashout', (req, res) => {
     })
   );
 });
+
+import { registerBlackjack, registerHilo, registerVideoPoker, registerBaccarat, registerDragonTiger } from './cards.js';
+import { registerMore } from './more.js';
+import { registerLabel } from '../bank.js';
+
+registerBlackjack(originals);
+registerHilo(originals);
+registerVideoPoker(originals);
+registerBaccarat(originals);
+registerDragonTiger(originals);
+registerMore(originals);
+
+const LABELS = {
+  coinflip: 'Coinflip', dice: 'Dice', limbo: 'Limbo', diamonds: 'Diamonds', plinko: 'Plinko', wheel: 'Wheel', mines: 'Mines', crossing: 'Crossing',
+  crash: 'Crash', blackjack: 'Blackjack', hilo: 'Hi-Lo', videopoker: 'Video Poker', baccarat: 'Baccarat', dragontiger: 'Dragon Tiger',
+  roulette: 'Roulette', sicbo: 'Sic Bo', keno: 'Keno', tower: 'Tower', pump: 'Pump', cases: 'Cases', scratch: 'Scratch', rps: 'Rock Paper Scissors',
+  darts: 'Darts', cups: 'Cups', derby: 'Drone Derby', penalty: 'Penalty',
+};
+for (const [k, v] of Object.entries(LABELS)) registerLabel(k, v);
 
 import { db } from '../db.js';
 const balStmt = db.prepare('SELECT balance FROM users WHERE id = ?');

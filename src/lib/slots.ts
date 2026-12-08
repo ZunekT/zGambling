@@ -6,13 +6,20 @@ export type SlotConfig = {
   id: string;
   name: string;
   tagline: string;
-  mode: 'lines' | 'ways' | 'cluster';
+  mode: 'lines' | 'ways' | 'cluster' | 'adjacent';
   reels: number;
   rows: number;
   theme: { from: string; to: string; accent: string; glow: string; pattern: string };
   volatility: string;
   maxWin: number;
   rtp: number;
+  isNew?: boolean;
+  features?: string[];
+  expandWild?: boolean;
+  wildMult?: number[];
+  stickyWilds?: boolean;
+  cascadeMult?: boolean;
+  cascadeBase?: boolean;
   lines?: number[][];
   ways?: number;
   fs?: { trigger: number; spins: number; mult?: number; retrigger?: number };
@@ -33,4 +40,5 @@ export function useSlots() {
   }, []);
   return slots;
 }
-export const modeLabel = (s: SlotConfig) => (s.mode === 'lines' ? `${s.lines?.length} lines` : s.mode === 'ways' ? `${s.ways} ways` : 'Pay anywhere');
+export const modeLabel = (s: SlotConfig) =>
+  s.mode === 'lines' ? `${s.lines?.length} lines` : s.mode === 'ways' ? `${s.ways} ways` : s.mode === 'adjacent' ? 'Connected clusters' : 'Pay anywhere';
