@@ -1,7 +1,7 @@
 # zGambling in Docker: one container with the API and the built site; the SQLite database lives in a named volume.
 #
 #   docker compose up -d --build
-#       → http://<server-ip>:3001
+#       → http://<server-ip>:6174
 #
 #   DOMAIN=casino.example.com docker compose --profile https up -d --build
 #       → https://casino.example.com (Caddy in front, automatic Let's Encrypt certificate;
@@ -20,8 +20,9 @@ services:
       # Optional: fixed secret for login tokens. If empty, one is generated and stored in the database.
       JWT_SECRET: ${JWT_SECRET:-}
     ports:
-      # Use APP_PORT=127.0.0.1:3001 to reach it only through a reverse proxy on the same machine.
-      - "${APP_PORT:-3001}:3001"
+      # Host port 6174 (change with APP_PORT). Inside the container the app always listens on 3001.
+      # Use APP_PORT=127.0.0.1:6174 to reach it only through a reverse proxy on the same machine.
+      - "${APP_PORT:-6174}:3001"
     volumes:
       - data:/data
 
