@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 
-export type SlotSymbol = { id: string; e?: string; t?: string; color?: string; wild: boolean; scatter: boolean; mult?: number[]; pays?: Record<string, number> };
+export type SlotSymbol = { id: string; e?: string; t?: string; color?: string; wild: boolean; scatter: boolean; mystery?: boolean; mult?: number[]; pays?: Record<string, number> };
 export type SlotConfig = {
   id: string;
   name: string;
@@ -20,6 +20,17 @@ export type SlotConfig = {
   stickyWilds?: boolean;
   cascadeMult?: boolean;
   cascadeBase?: boolean;
+  /** lines pay left to right and right to left */
+  bothWays?: boolean;
+  /** free-spin wilds stay and step one reel left each spin */
+  walkingWilds?: boolean;
+  /** free spins start at ×1 and gain +1 after every winning spin */
+  fsMultiplier?: boolean;
+  fsMultMax?: number;
+  /** chance a mystery reveal turns into the wild (present on machines with mystery symbols) */
+  mysteryWild?: number;
+  /** price of a guaranteed feature, in bets */
+  buyCost?: number;
   lines?: number[][];
   ways?: number;
   fs?: { trigger: number; spins: number; mult?: number; retrigger?: number };

@@ -9,7 +9,7 @@ export function SlotPoster({ s, index, className }: { s: SlotConfig; index: numb
   const hero = heroSymbol(s);
   const second = s.symbols.filter((x) => x.e && !x.wild && !x.scatter && !x.mult).slice(-1)[0];
   const t = s.theme;
-  const special = s.features?.find((f) => !['Free spins', 'Pay anywhere', 'Connected clusters'].includes(f));
+  const special = s.features?.find((f) => !['Free spins', 'Pay anywhere', 'Connected clusters', 'Bonus buy'].includes(f));
   return (
     <div
       className={cn('relative aspect-[3/4] w-full overflow-hidden rounded-[3px] border border-paper/15 text-paper', className)}
@@ -29,7 +29,10 @@ export function SlotPoster({ s, index, className }: { s: SlotConfig; index: numb
       )}
       <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3">
         <span className="label rounded-[2px] bg-ink-0/70 px-1.5 py-0.5 text-paper/80">S—{String(index + 1).padStart(2, '0')}</span>
-        <span className="label rounded-[2px] px-1.5 py-0.5 font-bold text-ink-0" style={{ background: t.accent }}>{s.volatility}</span>
+        <span className="flex gap-1">
+          {s.buyCost ? <span className="label rounded-[2px] border px-1.5 py-0.5 font-bold" style={{ borderColor: `${t.accent}99`, color: t.accent, background: '#08080ab3' }}>Buy</span> : null}
+          <span className="label rounded-[2px] px-1.5 py-0.5 font-bold text-ink-0" style={{ background: t.accent }}>{s.volatility}</span>
+        </span>
       </div>
       {s.isNew && (
         <div className="label absolute left-[-34px] top-[44px] w-[130px] -rotate-45 bg-acid py-0.5 text-center text-[10px] font-bold text-ink-0 shadow-[0_6px_16px_rgba(0,0,0,.5)]">New</div>

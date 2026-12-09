@@ -45,6 +45,28 @@ export const SymbolView = memo(function SymbolView({ s, size, cfg }: { s: SlotSy
   const color = symbolColor(cfg, s);
   const accent = cfg.theme.accent;
   const isSeven = clean(s.e) === '7⃣' || s.e === '7️⃣';
+  if (s.mystery)
+    return (
+      <div className="relative grid h-full w-full select-none place-items-center">
+        <div
+          className="absolute inset-[9%] rounded-[6px]"
+          style={{
+            background: `linear-gradient(145deg, ${shade(cfg.theme.glow, 0.62)}, ${shade(cfg.theme.to, 0.5)} 60%, ${shade(cfg.theme.to, 0.3)})`,
+            boxShadow: `inset 0 0 0 1.5px ${accent}, inset 0 -6px 14px rgba(0,0,0,.4), 0 0 18px ${cfg.theme.glow}55`,
+          }}
+        />
+        <div className="absolute inset-[9%] overflow-hidden rounded-[6px]">
+          <div className="absolute inset-y-0 -left-1/2 w-1/3 rotate-12 animate-shine bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+        </div>
+        {/* positioned, so it paints above the absolutely placed tile */}
+        <div className="relative">
+          <Minted text="?" color={accent} size={size * 0.58} font="display" />
+        </div>
+        <span className="label absolute bottom-[7%] rounded-[2px] bg-[#08080acc] px-1 py-px font-bold" style={{ fontSize: Math.max(7, size * 0.085), color: accent }}>
+          MYSTERY
+        </span>
+      </div>
+    );
   return (
     <div className="relative grid h-full w-full select-none place-items-center">
       {s.wild && (

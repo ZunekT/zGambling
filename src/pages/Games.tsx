@@ -5,7 +5,7 @@ import { ORIGINALS, CATEGORY_LABEL, gameLabel, gamePath, type Category, type Gam
 import { useSlots, modeLabel, type SlotConfig } from '@/lib/slots';
 import { usePrefs } from '@/lib/prefs';
 import { useStore } from '@/lib/store';
-import { cn } from '@/lib/utils';
+import { cn, spell } from '@/lib/utils';
 import { sfx } from '@/lib/sound';
 import { Icon, GameIcon } from '@/components/ui/Icons';
 import { Segmented } from '@/components/ui/Segmented';
@@ -177,13 +177,13 @@ export default function Games() {
         </div>
         <div className="mt-6 grid items-end gap-6 lg:grid-cols-12">
           <h1 className="text-[clamp(4.5rem,14vw,13rem)] leading-[0.82] lg:col-span-8">
-            <StretchText text="Fifty" delay={0.25} />
+            <StretchText text={spell(slots ? counts.all : ORIGINALS.length + 36)} delay={0.25} />
             <span className="serif ml-[0.18em] text-[0.7em] text-acid">ways</span>
             <br />
             <StretchText text="to lose it." delay={0.5} />
           </h1>
           <p className="serif text-2xl leading-tight text-paper/70 lg:col-span-4 lg:pb-6">
-            Card room, tables, cash-out ladders, instant games and two dozen slot cabinets, all on one provably fair ledger. Press <kbd className="num rounded-[2px] border border-paper/20 px-1.5 text-base">/</kbd> to search.
+            Card room, tables, cash-out ladders, instant games and {counts.slots} slot cabinets, all on one provably fair ledger. Press <kbd className="num rounded-[2px] border border-paper/20 px-1.5 text-base">/</kbd> to search.
           </p>
         </div>
 
@@ -207,7 +207,7 @@ export default function Games() {
         <div className="sticky top-[3.6rem] z-20 -mx-4 mt-3 flex flex-wrap items-center gap-3 bg-ink-0/80 px-4 py-3 backdrop-blur-md md:-mx-8 md:px-8">
           <div className="flex h-10 min-w-[220px] flex-1 items-center gap-2 border-b border-paper/15 focus-within:border-acid md:max-w-sm">
             <Icon.search size={16} className="text-paper/40" />
-            <input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search 50 games, features, rooms" className="w-full bg-transparent text-sm outline-none placeholder:text-paper/30" />
+            <input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${counts.all} games, features, rooms`} className="w-full bg-transparent text-sm outline-none placeholder:text-paper/30" />
             {q && (
               <button onClick={() => setQ('')} className="text-paper/40 hover:text-paper">
                 <Icon.close size={14} />

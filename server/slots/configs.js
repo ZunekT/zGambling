@@ -14,7 +14,11 @@ const classic = (pay) => ({ 3: pay });
 const tiers = (a, b, c) => ({ 8: a, 10: b, 12: c });
 const ctiers = (a, b, c, d, e) => ({ 5: a, 7: b, 9: c, 12: d, 15: e });
 
-// The `scale` values were tuned with `node server/tools/rtp.js` so every slot lands near 96% RTP.
+// The `scale` values were tuned with `node server/tools/rtp.js` so every slot lands near 96.5% RTP, and every
+// `buyCost` (bonus buy price, in bets) with `node server/tools/rtp.js 40000 <id> --buy` so a bought feature returns
+// the same 96.5%. Retune both whenever pays, weights or features change.
+// Flags on top of the engine modes: bothWays, mystery symbols (+ mysteryWild), walkingWilds, fsMultiplier (+ fsMultMax),
+// expandWild, wildMult, stickyWilds, cascadeMult — see engine.js for what each one does.
 export const SLOT_CONFIGS = [
   {
     id: 'neon-fruits', name: 'Neon Fruits', tagline: 'Classic 3-reeler drenched in neon',
@@ -37,7 +41,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'sands-of-anubis', name: 'Sands of Anubis', tagline: 'Unseal the tomb — 10 free spins at x2',
-    mode: 'lines', reels: 5, rows: 3, volatility: 'medium', scale: 2.73,
+    mode: 'lines', reels: 5, rows: 3, volatility: 'medium', scale: 2.73, buyCost: 24.7,
     theme: { from: '#f59e0b', to: '#78350f', accent: '#fde68a', glow: '#fbbf24', pattern: 'sand' },
     wildReels: [1, 2, 3],
     fs: { trigger: 3, spins: 10, mult: 2, retrigger: 5 },
@@ -50,7 +54,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'dragons-hoard', name: "Dragon's Hoard", tagline: '243 ways to wake the beast',
-    mode: 'ways', reels: 5, rows: 3, waysDivisor: 25, volatility: 'high', scale: 1.2,
+    mode: 'ways', reels: 5, rows: 3, waysDivisor: 25, volatility: 'high', scale: 1.2, buyCost: 24.8,
     theme: { from: '#ef4444', to: '#14532d', accent: '#facc15', glow: '#ef4444', pattern: 'scales' },
     wildReels: [1, 2, 3],
     fs: { trigger: 3, spins: 8, mult: 3, retrigger: 4 },
@@ -63,7 +67,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'cosmic-crystals', name: 'Cosmic Crystals', tagline: 'Drift through a nebula of gems',
-    mode: 'lines', reels: 5, rows: 3, volatility: 'medium', scale: 2.72,
+    mode: 'lines', reels: 5, rows: 3, volatility: 'medium', scale: 2.72, buyCost: 28.3,
     theme: { from: '#22d3ee', to: '#4c1d95', accent: '#a5f3fc', glow: '#22d3ee', pattern: 'stars' },
     wildReels: [1, 2, 3],
     fs: { trigger: 3, spins: 12, mult: 2, retrigger: 6 },
@@ -76,7 +80,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'pirates-plunder', name: "Pirate's Plunder", tagline: '1024 ways across the seven seas',
-    mode: 'ways', reels: 5, rows: 4, waysDivisor: 50, volatility: 'high', scale: 0.78,
+    mode: 'ways', reels: 5, rows: 4, waysDivisor: 50, volatility: 'high', scale: 0.78, buyCost: 20.1,
     theme: { from: '#0ea5e9', to: '#1e1b4b', accent: '#fbbf24', glow: '#38bdf8', pattern: 'waves' },
     wildReels: [1, 2, 3],
     fs: { trigger: 3, spins: 10, mult: 2, retrigger: 5 },
@@ -89,7 +93,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'sakura-spirits', name: 'Sakura Spirits', tagline: 'Petals fall, multipliers rise',
-    mode: 'ways', reels: 5, rows: 3, waysDivisor: 25, volatility: 'medium', scale: 1.22,
+    mode: 'ways', reels: 5, rows: 3, waysDivisor: 25, volatility: 'medium', scale: 1.22, buyCost: 21.8,
     theme: { from: '#f9a8d4', to: '#831843', accent: '#fff1f2', glow: '#f472b6', pattern: 'petals' },
     wildReels: [1, 2, 3],
     fs: { trigger: 3, spins: 10, mult: 2, retrigger: 5 },
@@ -102,7 +106,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'frost-realm', name: 'Frost Realm', tagline: 'Shatter the ice, claim the throne',
-    mode: 'lines', reels: 5, rows: 3, volatility: 'medium', scale: 2.68,
+    mode: 'lines', reels: 5, rows: 3, volatility: 'medium', scale: 2.68, buyCost: 32.9,
     theme: { from: '#93c5fd', to: '#0c4a6e', accent: '#e0f2fe', glow: '#7dd3fc', pattern: 'snow' },
     wildReels: [1, 2, 3],
     fs: { trigger: 3, spins: 10, mult: 3, retrigger: 5 },
@@ -115,7 +119,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'candy-storm', name: 'Candy Storm', tagline: 'Pay-anywhere tumbles & bomb multipliers',
-    mode: 'cluster', reels: 6, rows: 5, volatility: 'high', scale: 1.1,
+    mode: 'cluster', reels: 6, rows: 5, volatility: 'high', scale: 1.1, buyCost: 83.3,
     theme: { from: '#fb7185', to: '#a21caf', accent: '#fef08a', glow: '#f472b6', pattern: 'candy' },
     fs: { trigger: 4, spins: 10, retrigger: 5, retriggerOn: 3 },
     symbols: [
@@ -129,7 +133,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'gem-avalanche', name: 'Gem Avalanche', tagline: 'Cascading gems with lightning multipliers',
-    mode: 'cluster', reels: 6, rows: 5, volatility: 'very high', scale: 0.59, multInBase: true,
+    mode: 'cluster', reels: 6, rows: 5, volatility: 'very high', scale: 0.59, buyCost: 16.0, multInBase: true,
     theme: { from: '#a78bfa', to: '#0f766e', accent: '#fde047', glow: '#a78bfa', pattern: 'facets' },
     fs: { trigger: 4, spins: 12, retrigger: 5, retriggerOn: 3 },
     symbols: [
@@ -143,7 +147,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'jungle-jackpot', name: 'Jungle Jackpot', tagline: 'The volcano rumbles with free spins',
-    mode: 'lines', reels: 5, rows: 3, volatility: 'medium', scale: 2.77,
+    mode: 'lines', reels: 5, rows: 3, volatility: 'medium', scale: 2.77, buyCost: 24.9,
     theme: { from: '#4ade80', to: '#14532d', accent: '#fde047', glow: '#22c55e', pattern: 'leaves' },
     wildReels: [1, 2, 3],
     fs: { trigger: 3, spins: 10, mult: 2, retrigger: 5 },
@@ -156,7 +160,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'deep-sea', name: 'Deep Sea Treasures', tagline: '1024 ways in the abyss',
-    mode: 'ways', reels: 5, rows: 4, waysDivisor: 50, volatility: 'medium', scale: 0.76,
+    mode: 'ways', reels: 5, rows: 4, waysDivisor: 50, volatility: 'medium', scale: 0.76, buyCost: 23.2,
     theme: { from: '#06b6d4', to: '#082f49', accent: '#67e8f9', glow: '#06b6d4', pattern: 'bubbles' },
     wildReels: [1, 2, 3],
     fs: { trigger: 3, spins: 12, mult: 2, retrigger: 6 },
@@ -169,7 +173,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'midnight-manor', name: 'Midnight Manor', tagline: 'When the full moon rises, wins bite',
-    mode: 'ways', reels: 5, rows: 3, waysDivisor: 25, volatility: 'high', scale: 1.2,
+    mode: 'ways', reels: 5, rows: 3, waysDivisor: 25, volatility: 'high', scale: 1.2, buyCost: 25.1,
     theme: { from: '#dc2626', to: '#1e1b4b', accent: '#fecaca', glow: '#dc2626', pattern: 'fog' },
     wildReels: [1, 2, 3],
     fs: { trigger: 3, spins: 8, mult: 3, retrigger: 4 },
@@ -182,7 +186,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'cyber-heist', name: 'Cyber Heist', tagline: 'Hack the vault. Jack the jackpot.',
-    mode: 'lines', reels: 5, rows: 3, volatility: 'high', scale: 2.78,
+    mode: 'lines', reels: 5, rows: 3, volatility: 'high', scale: 2.78, buyCost: 33.2,
     theme: { from: '#00ffa3', to: '#0f172a', accent: '#00e5ff', glow: '#00ffa3', pattern: 'circuit' },
     wildReels: [1, 2, 3],
     fs: { trigger: 3, spins: 10, mult: 3, retrigger: 5 },
@@ -197,7 +201,7 @@ export const SLOT_CONFIGS = [
   // ------------------------------------------------------------------ new machines
   {
     id: 'arcade-overdrive', name: 'Arcade Overdrive', tagline: 'Connected clusters, cascades stack the multiplier',
-    mode: 'adjacent', reels: 7, rows: 7, volatility: 'high', scale: 6.51, isNew: true, cascadeMult: true,
+    mode: 'adjacent', reels: 7, rows: 7, volatility: 'high', scale: 6.51, buyCost: 33.7, cascadeMult: true,
     theme: { from: '#22d3ee', to: '#3b0764', accent: '#facc15', glow: '#22d3ee', pattern: 'pixels' },
     fs: { trigger: 4, spins: 10, retrigger: 5, retriggerOn: 3 },
     symbols: [
@@ -210,7 +214,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'moonlit-grove', name: 'Moonlit Grove', tagline: 'Every cascade grows the moon multiplier',
-    mode: 'adjacent', reels: 7, rows: 7, volatility: 'medium', scale: 6.43, isNew: true, cascadeMult: true, cascadeBase: true,
+    mode: 'adjacent', reels: 7, rows: 7, volatility: 'medium', scale: 6.43, buyCost: 29.4, cascadeMult: true, cascadeBase: true,
     theme: { from: '#a7f3d0', to: '#064e3b', accent: '#fde68a', glow: '#6ee7b7', pattern: 'leaves' },
     fs: { trigger: 4, spins: 8, retrigger: 4, retriggerOn: 3 },
     symbols: [
@@ -223,7 +227,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'wild-west-bounty', name: 'Wild West Bounty', tagline: 'Sheriff stars expand to fill the reel',
-    mode: 'lines', reels: 5, rows: 3, volatility: 'medium', scale: 1.89, isNew: true, expandWild: true,
+    mode: 'lines', reels: 5, rows: 3, volatility: 'medium', scale: 1.89, buyCost: 23.1, expandWild: true,
     theme: { from: '#f59e0b', to: '#431407', accent: '#fcd34d', glow: '#f97316', pattern: 'sand' },
     wildReels: [1, 2, 3],
     fs: { trigger: 3, spins: 10, mult: 2, retrigger: 5 },
@@ -236,7 +240,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'samurai-storm', name: 'Samurai Storm', tagline: 'Blade wilds carry ×2, ×3 or ×5',
-    mode: 'ways', reels: 5, rows: 3, waysDivisor: 25, volatility: 'high', scale: 0.637, isNew: true, wildMult: [2, 2, 2, 3, 3, 5],
+    mode: 'ways', reels: 5, rows: 3, waysDivisor: 25, volatility: 'high', scale: 0.637, buyCost: 17.0, wildMult: [2, 2, 2, 3, 3, 5],
     theme: { from: '#f43f5e', to: '#111827', accent: '#e5e7eb', glow: '#f43f5e', pattern: 'ink' },
     wildReels: [1, 2, 3],
     fs: { trigger: 3, spins: 8, mult: 2, retrigger: 4 },
@@ -249,7 +253,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'volcano-rush', name: 'Volcano Rush', tagline: 'Sticky wilds burn through the free spins',
-    mode: 'ways', reels: 5, rows: 4, waysDivisor: 50, volatility: 'very high', scale: 0.614, isNew: true, stickyWilds: true,
+    mode: 'ways', reels: 5, rows: 4, waysDivisor: 50, volatility: 'very high', scale: 0.614, buyCost: 25.8, stickyWilds: true,
     theme: { from: '#fb923c', to: '#1c0a05', accent: '#fde047', glow: '#ef4444', pattern: 'lava' },
     wildReels: [1, 2, 3],
     fs: { trigger: 3, spins: 8, retrigger: 4 },
@@ -262,7 +266,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'lucky-clover', name: 'Lucky Clover', tagline: 'Three reels, clover wilds take the whole reel',
-    mode: 'lines', reels: 3, rows: 3, volatility: 'low', maxWin: 1000, scale: 0.716, isNew: true, expandWild: true,
+    mode: 'lines', reels: 3, rows: 3, volatility: 'low', maxWin: 1000, scale: 0.716, expandWild: true,
     theme: { from: '#4ade80', to: '#052e16', accent: '#facc15', glow: '#22c55e', pattern: 'clover' },
     symbols: [
       E('ladybug', '🐞', 24, classic(4)), E('dice', '🎲', 20, classic(6)), E('coin', '🪙', 16, classic(10)),
@@ -271,7 +275,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'diamond-deluxe', name: 'Diamond Deluxe', tagline: 'Classic reels, wild gems multiply the line',
-    mode: 'lines', reels: 3, rows: 3, volatility: 'high', maxWin: 2500, scale: 0.625, isNew: true, wildMult: [2, 2, 3],
+    mode: 'lines', reels: 3, rows: 3, volatility: 'high', maxWin: 2500, scale: 0.625, wildMult: [2, 2, 3],
     theme: { from: '#e0f2fe', to: '#1e1b4b', accent: '#bae6fd', glow: '#93c5fd', pattern: 'facets' },
     symbols: [
       E('bell', '🔔', 26, classic(4)), E('ring', '💍', 20, classic(8)), E('crown', '👑', 14, classic(20)),
@@ -280,7 +284,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'royal-bees', name: 'Royal Bees', tagline: 'Pay anywhere, royal jelly multiplies the tumble',
-    mode: 'cluster', reels: 6, rows: 5, volatility: 'high', scale: 1.05, isNew: true,
+    mode: 'cluster', reels: 6, rows: 5, volatility: 'high', scale: 1.05, buyCost: 79.6,
     theme: { from: '#fde047', to: '#422006', accent: '#fef08a', glow: '#facc15', pattern: 'honeycomb' },
     fs: { trigger: 4, spins: 10, retrigger: 5, retriggerOn: 3 },
     symbols: [
@@ -294,7 +298,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'sushi-bar', name: 'Sushi Bar', tagline: 'Chopstick wilds multiply up to ×4',
-    mode: 'lines', reels: 5, rows: 3, volatility: 'medium', scale: 1.462, isNew: true, wildMult: [2, 2, 3, 4],
+    mode: 'lines', reels: 5, rows: 3, volatility: 'medium', scale: 1.462, buyCost: 22.1, wildMult: [2, 2, 3, 4],
     theme: { from: '#fb7185', to: '#0c0a09', accent: '#fecdd3', glow: '#fb7185', pattern: 'waves' },
     wildReels: [1, 2, 3],
     fs: { trigger: 3, spins: 10, mult: 2, retrigger: 5 },
@@ -307,7 +311,7 @@ export const SLOT_CONFIGS = [
   },
   {
     id: 'space-miner', name: 'Space Miner', tagline: '1024 ways, rocket wilds blast the whole reel',
-    mode: 'ways', reels: 5, rows: 4, waysDivisor: 50, volatility: 'high', scale: 0.4185, isNew: true, expandWild: true,
+    mode: 'ways', reels: 5, rows: 4, waysDivisor: 50, volatility: 'high', scale: 0.4185, buyCost: 19.2, expandWild: true,
     theme: { from: '#818cf8', to: '#020617', accent: '#c7d2fe', glow: '#6366f1', pattern: 'stars' },
     wildReels: [1, 2, 3],
     fs: { trigger: 3, spins: 10, mult: 2, retrigger: 5 },
@@ -316,6 +320,168 @@ export const SLOT_CONFIGS = [
       E('moonrock', '🌑', 9, p(8, 25, 80)), E('telescope', '🔭', 8, p(10, 30, 100)), E('planet', '🪐', 6, p(15, 50, 150)),
       E('star', '🌠', 5, p(20, 60, 250)), E('rocket', '🚀', 1.6, p(50, 150, 600), { wild: true }),
       E('galaxy', '🌌', 2.3, { 3: 2, 4: 10, 5: 50 }, { scatter: true }),
+    ],
+  },
+
+  // ------------------------------------------------------------------ season three
+  {
+    id: 'northern-lights', name: 'Northern Lights', tagline: 'Twenty lines that pay both ways under the aurora',
+    mode: 'lines', reels: 5, rows: 3, volatility: 'medium', scale: 1.6183, buyCost: 22.4, isNew: true, bothWays: true,
+    theme: { from: '#34d399', to: '#1e1b4b', accent: '#a7f3d0', glow: '#5eead4', pattern: 'stars' },
+    wildReels: [1, 2, 3],
+    fs: { trigger: 3, spins: 10, mult: 2, retrigger: 5 },
+    symbols: [
+      ...royals([16, 15, 14, 13], ['#a7f3d0', '#c4b5fd', '#5eead4', '#e0e7ff']),
+      E('sled', '🛷', 9, p(10, 35, 120)), E('seal', '🦭', 8, p(12, 45, 160)), E('deer', '🦌', 6, p(20, 70, 250)),
+      E('whale', '🐋', 4.5, p(30, 120, 600)), E('aurora', '🌌', 3.6, p(40, 200, 1000), { wild: true }),
+      E('peak', '🏔️', 2.5, { 3: 2, 4: 10, 5: 50 }, { scatter: true }),
+    ],
+  },
+  {
+    id: 'disco-fever', name: 'Disco Fever', tagline: 'Both ways on every line, mirror-ball wilds ×2 or ×3',
+    mode: 'lines', reels: 5, rows: 3, volatility: 'high', scale: 1.0854, buyCost: 21.4, isNew: true, bothWays: true, wildMult: [2, 2, 3],
+    theme: { from: '#f0abfc', to: '#3b0764', accent: '#fde047', glow: '#e879f9', pattern: 'grid' },
+    wildReels: [1, 2, 3],
+    fs: { trigger: 3, spins: 10, mult: 2, retrigger: 5 },
+    symbols: [
+      ...royals([16, 15, 14, 13], ['#fde047', '#f0abfc', '#67e8f9', '#fda4af']),
+      E('headphones', '🎧', 9, p(10, 35, 120)), E('mic', '🎤', 8, p(12, 45, 160)), E('sax', '🎷', 6, p(20, 70, 250)),
+      E('dancer', '🕺', 4.5, p(30, 120, 600)), E('mirrorball', '🪩', 2.6, p(40, 200, 1000), { wild: true }),
+      E('notes', '🎶', 2.5, { 3: 2, 4: 10, 5: 50 }, { scatter: true }),
+    ],
+  },
+  {
+    id: 'sun-temple', name: 'Sun Temple', tagline: 'Mystery tablets turn into the same symbol at once',
+    mode: 'lines', reels: 5, rows: 3, volatility: 'high', scale: 2.708, buyCost: 25.0, isNew: true, mysteryWild: 0.08,
+    theme: { from: '#fbbf24', to: '#134e4a', accent: '#fde68a', glow: '#f59e0b', pattern: 'sand' },
+    wildReels: [1, 2, 3],
+    fs: { trigger: 3, spins: 10, mult: 2, retrigger: 5 },
+    symbols: [
+      ...royals([16, 15, 14, 13], ['#fde68a', '#5eead4', '#fca5a5', '#fdba74']),
+      E('corn', '🌽', 9, p(10, 35, 120)), E('feather', '🪶', 8, p(12, 45, 160)), E('croc', '🐊', 6, p(20, 70, 250)),
+      E('jaguar', '🐆', 4.5, p(30, 120, 600)), E('sun', '🌞', 3.4, p(40, 200, 1000), { wild: true }),
+      E('mystery', '❓', 4.2, null, { mystery: true }),
+      E('temple', '🛕', 2.5, { 3: 2, 4: 10, 5: 50 }, { scatter: true }),
+    ],
+  },
+  {
+    id: 'carnival-nights', name: 'Carnival Nights', tagline: '243 ways, gift boxes open into matching stacks',
+    mode: 'ways', reels: 5, rows: 3, waysDivisor: 25, volatility: 'medium', scale: 1.0838, buyCost: 21.7, isNew: true, mysteryWild: 0.1,
+    theme: { from: '#f43f5e', to: '#1e3a8a', accent: '#fde047', glow: '#fb7185', pattern: 'grid' },
+    wildReels: [1, 2, 3],
+    fs: { trigger: 3, spins: 10, mult: 2, retrigger: 5 },
+    symbols: [
+      ...royals([17, 16, 15, 14], ['#fde047', '#fb7185', '#93c5fd', '#fdba74']),
+      E('popcorn', '🍿', 9, p(8, 25, 80)), E('carousel', '🎠', 8, p(10, 30, 100)), E('ferris', '🎡', 6, p(15, 50, 150)),
+      E('juggler', '🤹', 4.5, p(25, 80, 300)), E('tent', '🎪', 3, p(50, 150, 600), { wild: true }),
+      E('gift', '🎁', 4, null, { mystery: true }),
+      E('ticket', '🎟️', 2.4, { 3: 2, 4: 8, 5: 40 }, { scatter: true }),
+    ],
+  },
+  {
+    id: 'gold-rush', name: 'Gold Rush', tagline: '1024 ways, every winning free spin raises the multiplier',
+    mode: 'ways', reels: 5, rows: 4, waysDivisor: 50, volatility: 'very high', scale: 0.5838, buyCost: 33.7, isNew: true, fsMultiplier: true, fsMultMax: 10,
+    theme: { from: '#facc15', to: '#292524', accent: '#fde68a', glow: '#f59e0b', pattern: 'sand' },
+    wildReels: [1, 2, 3],
+    fs: { trigger: 3, spins: 10, retrigger: 5 },
+    symbols: [
+      ...royals([17, 16, 15, 14], ['#fde68a', '#fdba74', '#d6d3d1', '#fcd34d']),
+      E('boot', '🥾', 9, p(8, 25, 80)), E('mule', '🐴', 8, p(10, 30, 100)), E('train', '🚂', 6, p(15, 50, 150)),
+      E('sack', '💰', 5, p(20, 60, 250)), E('pick', '⛏️', 3, p(50, 150, 600), { wild: true }),
+      E('compass', '🧭', 2.3, { 3: 2, 4: 10, 5: 50 }, { scatter: true }),
+    ],
+  },
+  {
+    id: 'koi-pond', name: 'Koi Pond', tagline: 'Calm water, climbing multiplier in the free spins',
+    mode: 'ways', reels: 5, rows: 3, waysDivisor: 25, volatility: 'medium', scale: 1.1437, buyCost: 37.6, isNew: true, fsMultiplier: true, fsMultMax: 8,
+    theme: { from: '#fb923c', to: '#083344', accent: '#fed7aa', glow: '#f97316', pattern: 'waves' },
+    wildReels: [1, 2, 3],
+    fs: { trigger: 3, spins: 12, retrigger: 6 },
+    symbols: [
+      ...royals([17, 16, 15, 14], ['#fed7aa', '#67e8f9', '#fca5a5', '#fde68a']),
+      E('lotus', '🪷', 9, p(8, 25, 80)), E('bamboo', '🎋', 8, p(10, 30, 100)), E('turtle', '🐢', 6, p(15, 50, 150)),
+      E('puffer', '🐡', 4.5, p(25, 80, 300)), E('koi', '🐟', 3, p(50, 150, 600), { wild: true }),
+      E('balance', '☯️', 2.4, { 3: 2, 4: 8, 5: 40 }, { scatter: true }),
+    ],
+  },
+  {
+    id: 'viking-voyage', name: 'Viking Voyage', tagline: 'Longship wilds sail one reel left every free spin',
+    mode: 'lines', reels: 5, rows: 3, volatility: 'high', scale: 2.9172, buyCost: 34.6, isNew: true, walkingWilds: true,
+    theme: { from: '#60a5fa', to: '#1c1917', accent: '#fef3c7', glow: '#38bdf8', pattern: 'waves' },
+    wildReels: [1, 2, 3, 4],
+    fs: { trigger: 3, spins: 10, retrigger: 5 },
+    symbols: [
+      ...royals([16, 15, 14, 13], ['#fef3c7', '#93c5fd', '#fca5a5', '#d6d3d1']),
+      E('axe', '🪓', 9, p(10, 35, 120)), E('helmet', '🪖', 8, p(12, 45, 160)), E('boar', '🐗', 6, p(20, 70, 250)),
+      E('serpent', '🐲', 4.5, p(30, 120, 600)), E('longship', '⛵', 3, p(40, 200, 1000), { wild: true }),
+      E('storm', '🌩️', 2.5, { 3: 2, 4: 10, 5: 50 }, { scatter: true }),
+    ],
+  },
+  {
+    id: 'clockwork-lab', name: 'Clockwork Lab', tagline: '243 ways, gear wilds tick across the reels',
+    mode: 'ways', reels: 5, rows: 3, waysDivisor: 25, volatility: 'high', scale: 1.0393, buyCost: 42.6, isNew: true, walkingWilds: true,
+    theme: { from: '#d97706', to: '#1c1917', accent: '#fcd34d', glow: '#f59e0b', pattern: 'circuit' },
+    wildReels: [1, 2, 3, 4],
+    fs: { trigger: 3, spins: 8, mult: 2, retrigger: 4 },
+    symbols: [
+      ...royals([17, 16, 15, 14], ['#fcd34d', '#fdba74', '#e7e5e4', '#fca5a5']),
+      E('bolt', '🔩', 9, p(8, 25, 80)), E('wrench', '🔧', 8, p(10, 30, 100)), E('timer', '⏱️', 6, p(15, 50, 150)),
+      E('tophat', '🎩', 4.5, p(25, 80, 300)), E('gear', '⚙️', 3, p(50, 150, 600), { wild: true }),
+      E('bulb', '💡', 2.4, { 3: 2, 4: 8, 5: 40 }, { scatter: true }),
+    ],
+  },
+  {
+    id: 'tiki-tumble', name: 'Tiki Tumble', tagline: 'Pay anywhere, torch multipliers light the tumble',
+    mode: 'cluster', reels: 6, rows: 5, volatility: 'high', scale: 1.0856, buyCost: 81.5, isNew: true,
+    theme: { from: '#22c55e', to: '#7c2d12', accent: '#fde047', glow: '#f97316', pattern: 'leaves' },
+    fs: { trigger: 4, spins: 10, retrigger: 5, retriggerOn: 3 },
+    symbols: [
+      E('coconut', '🥥', 20, tiers(0.25, 0.75, 2)), E('pineapple', '🍍', 18, tiers(0.4, 0.9, 4)),
+      E('mango', '🥭', 15, tiers(0.5, 1, 5)), E('hibiscus', '🌺', 13, tiers(0.8, 1.2, 8)),
+      E('shell', '🐚', 11, tiers(1, 1.5, 10)), E('flamingo', '🦩', 9, tiers(1.5, 2, 12)),
+      E('turtle', '🐢', 7, tiers(2, 5, 15)), E('palm', '🌴', 5, tiers(10, 25, 50)),
+      E('island', '🏝️', 1.7, { 4: 3, 5: 5, 6: 100 }, { scatter: true }),
+      E('torch', '🔥', 1.4, null, { mult: [2, 2, 3, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 50, 100] }),
+    ],
+  },
+  {
+    id: 'lost-atlantis', name: 'Lost Atlantis', tagline: 'Connected clusters on a 7×7 sea floor, cascades multiply',
+    mode: 'adjacent', reels: 7, rows: 7, volatility: 'high', scale: 6.4333, buyCost: 33.1, isNew: true, cascadeMult: true,
+    theme: { from: '#2dd4bf', to: '#172554', accent: '#99f6e4', glow: '#14b8a6', pattern: 'bubbles' },
+    fs: { trigger: 4, spins: 10, retrigger: 5, retriggerOn: 3 },
+    symbols: [
+      E('shrimp', '🦐', 18, ctiers(0.2, 0.5, 1, 2.5, 6)), E('crab', '🦀', 17, ctiers(0.25, 0.6, 1.2, 3, 8)),
+      E('coral', '🪸', 16, ctiers(0.3, 0.8, 1.5, 4, 10)), E('jelly', '🪼', 14, ctiers(0.4, 1, 2, 5, 15)),
+      E('squid', '🦑', 12, ctiers(0.5, 1.2, 3, 8, 25)), E('dolphin', '🐬', 10, ctiers(0.8, 2, 4, 12, 40)),
+      E('trident', '🔱', 8, ctiers(1, 3, 6, 20, 60)), E('temple', '🏛️', 5, ctiers(2, 5, 12, 40, 150)),
+      E('bubbles', '🫧', 1.1, { 4: 3, 5: 5, 6: 50 }, { scatter: true }),
+    ],
+  },
+  {
+    id: 'phoenix-rise', name: 'Phoenix Rise', tagline: 'Flame wilds expand, the free-spin multiplier climbs',
+    mode: 'lines', reels: 5, rows: 3, volatility: 'very high', scale: 2.0136, buyCost: 21.0, isNew: true, expandWild: true, fsMultiplier: true, fsMultMax: 6,
+    theme: { from: '#f97316', to: '#450a0a', accent: '#fef08a', glow: '#fb923c', pattern: 'flames' },
+    wildReels: [1, 2, 3],
+    fs: { trigger: 3, spins: 8, retrigger: 4 },
+    symbols: [
+      ...royals([16, 15, 14, 13], ['#fef08a', '#fdba74', '#fca5a5', '#fed7aa']),
+      E('key', '🗝️', 9, p(10, 35, 120)), E('lamp', '🪔', 8, p(12, 45, 160)), E('sunrise', '🌅', 6, p(20, 70, 250)),
+      E('crown', '👑', 4.5, p(30, 120, 600)), E('flame', '🔥', 2.2, p(40, 200, 1000), { wild: true }),
+      E('sun', '☀️', 2.6, { 3: 2, 4: 10, 5: 50 }, { scatter: true }),
+    ],
+  },
+  {
+    id: 'safari-sunset', name: 'Safari Sunset', tagline: '1024 ways, mystery herds and a rising multiplier',
+    mode: 'ways', reels: 5, rows: 4, waysDivisor: 50, volatility: 'very high', scale: 0.5684, buyCost: 30.6, isNew: true, mysteryWild: 0.06, fsMultiplier: true, fsMultMax: 5,
+    theme: { from: '#fb923c', to: '#3f2a14', accent: '#fde68a', glow: '#f97316', pattern: 'sand' },
+    wildReels: [1, 2, 3],
+    fs: { trigger: 3, spins: 10, retrigger: 5 },
+    symbols: [
+      ...royals([17, 16, 15, 14], ['#fde68a', '#fdba74', '#d9f99d', '#fca5a5']),
+      E('zebra', '🦓', 9, p(8, 25, 80)), E('giraffe', '🦒', 8, p(10, 30, 100)), E('elephant', '🐘', 6, p(15, 50, 150)),
+      E('rhino', '🦏', 5, p(20, 60, 250)), E('lion', '🦁', 3, p(50, 150, 600), { wild: true }),
+      E('mystery', '❓', 3.6, null, { mystery: true }),
+      E('acacia', '🌳', 2.3, { 3: 2, 4: 10, 5: 50 }, { scatter: true }),
     ],
   },
 ].map(prepare);

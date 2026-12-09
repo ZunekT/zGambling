@@ -49,16 +49,19 @@ function TiltPoster({ s, i }: { s: SlotConfig; i: number }) {
 export default function SlotsLobby() {
   const slots = useSlots();
   const [q, setQ] = useState('');
-  const [mode, setMode] = useState<'all' | 'new' | 'lines' | 'ways' | 'cluster' | 'adjacent'>('all');
+  const [mode, setMode] = useState<'all' | 'new' | 'buy' | 'lines' | 'ways' | 'cluster' | 'adjacent'>('all');
   const [view, setView] = useState<'wall' | 'grid'>('grid');
-  const list = useMemo(() => (slots ?? []).filter((s) => (mode === 'all' || (mode === 'new' ? s.isNew : s.mode === mode)) && s.name.toLowerCase().includes(q.toLowerCase())), [slots, q, mode]);
+  const list = useMemo(
+    () => (slots ?? []).filter((s) => (mode === 'all' || (mode === 'new' ? s.isNew : mode === 'buy' ? !!s.buyCost : s.mode === mode)) && s.name.toLowerCase().includes(q.toLowerCase())),
+    [slots, q, mode],
+  );
   const indexOf = (id: string) => (slots ?? []).findIndex((s) => s.id === id);
   return (
     <div>
       <section className="mx-auto max-w-[1680px] px-4 pt-8 md:px-8">
         <div className="label flex justify-between text-paper/40">
           <span>(03) Slot machines</span>
-          <span>{slots?.length ?? 24} cabinets · RTP ≈ 96.5%</span>
+          <span>{slots?.length ?? 36} cabinets · {slots?.filter((s) => s.buyCost).length ?? 32} with bonus buy · RTP ≈ 96.5%</span>
         </div>
         <div className="mt-6 grid items-end gap-6 lg:grid-cols-12">
           <h1 className="text-[clamp(4.5rem,14vw,13rem)] leading-[0.82] lg:col-span-8">
@@ -67,7 +70,7 @@ export default function SlotsLobby() {
             <StretchText text="lever." delay={0.55} />
           </h1>
           <p className="serif text-2xl leading-tight text-paper/70 lg:col-span-4 lg:pb-6">
-            Lines, ways, pay-anywhere tumbles and connected clusters. Real cylindrical reels, expanding and sticky wilds, wild multipliers, cascades that stack.
+            Lines that pay both ways, 243 and 1024 ways, pay-anywhere tumbles and connected clusters. Mystery symbols, walking, sticky and expanding wilds, climbing free-spin multipliers — and a bonus buy when you can't wait.
           </p>
         </div>
         <div className="mt-10 flex flex-wrap items-center gap-3 border-y border-paper/10 py-3">
@@ -75,7 +78,7 @@ export default function SlotsLobby() {
             <Icon.search size={16} className="text-paper/40" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search machines" className="w-full bg-transparent text-sm outline-none placeholder:text-paper/30" />
           </div>
-          <Segmented className="w-full md:w-[560px]" value={mode} onChange={setMode} options={[{ value: 'all', label: 'All' }, { value: 'new', label: 'New' }, { value: 'lines', label: 'Lines' }, { value: 'ways', label: 'Ways' }, { value: 'cluster', label: 'Anywhere' }, { value: 'adjacent', label: 'Clusters' }]} />
+          <Segmented className="w-full md:w-[640px]" value={mode} onChange={setMode} options={[{ value: 'all', label: 'All' }, { value: 'new', label: 'New' }, { value: 'buy', label: 'Buy' }, { value: 'lines', label: 'Lines' }, { value: 'ways', label: 'Ways' }, { value: 'cluster', label: 'Anywhere' }, { value: 'adjacent', label: 'Clusters' }]} />
           <div className="flex-1" />
           <Segmented className="w-44" value={view} onChange={setView} options={[{ value: 'grid', label: 'Grid' }, { value: 'wall', label: '3D ring' }]} />
         </div>

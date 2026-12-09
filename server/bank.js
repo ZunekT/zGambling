@@ -105,7 +105,8 @@ export function instantBet(user, game, rawAmount, resolve) {
     const { rng, fair } = takeRng(user.id);
     const result = resolve(rng);
     const multiplier = Math.max(0, result.multiplier);
-    const payout = Math.floor(amount * multiplier);
+    // the epsilon keeps float noise (0.5237 × 10000 = 5236.9999…) from shaving a cent off a payout
+    const payout = Math.floor(amount * multiplier + 1e-6);
     const fin = finishBet(user, game, amount, multiplier, payout, fair.nonce, result.log ?? null);
     delete result.log;
     return { ...result, multiplier, amount: fromCents(amount), payout: fromCents(payout), ...fin, fair };

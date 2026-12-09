@@ -21,11 +21,22 @@ import { fx } from '@/three/fxBus';
 import { useScene } from '@/three/state';
 import { usePrefs } from '@/lib/prefs';
 
-type Win = { sym: string; count: number; line?: number; ways?: number; win: number; pos: [number, number][]; scatter?: boolean; mult?: number };
+type Win = { sym: string; count: number; line?: number; ways?: number; win: number; pos: [number, number][]; scatter?: boolean; mult?: number; rtl?: boolean };
 type WildMult = { pos: [number, number]; value: number };
-type Step = { grid: string[][]; wins: Win[]; win: number; pre?: string[][]; expanded?: number[]; wildMults?: WildMult[]; sticky?: [number, number][]; cascade?: number };
-type Spin = { steps: Step[]; win: number; mult?: number; scatters: number; mults?: { pos: [number, number]; value: number }[]; multSum?: number; retrigger?: number };
-type SpinResult = { multiplier: number; scale: number; base: Spin; freeSpins: Spin[] | null; freeSpinsAwarded: number; capped: boolean; payout: number; amount: number; balance: number };
+type Step = {
+  grid: string[][]; wins: Win[]; win: number; pre?: string[][]; expanded?: number[]; wildMults?: WildMult[]; sticky?: [number, number][]; cascade?: number;
+  /** mystery boxes on `pre` all turned into this symbol */
+  mysteryAs?: string;
+  /** walking wilds on this spin's grid */
+  walking?: [number, number][];
+};
+type Spin = { steps: Step[]; win: number; mult?: number; multNext?: number; scatters: number; mults?: { pos: [number, number]; value: number }[]; multSum?: number; retrigger?: number };
+type SpinResult = {
+  multiplier: number; scale: number; base: Spin; freeSpins: Spin[] | null; freeSpinsAwarded: number; capped: boolean; payout: number; amount: number; balance: number;
+  /** base bet the round was played at (a bought round's stake is bet × buyCost) */
+  bet?: number; buy?: boolean; buyCost?: number; roundMultiplier?: number;
+};
+type Walker = { id: number; r: number; c: number };
 
 const LEVELS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 
@@ -91,6 +102,13 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
   const [wildBadges, setWildBadges] = useState<WildMult[]>([]);
   const [sticky, setSticky] = useState<[number, number][]>([]);
   const [cascade, setCascade] = useState(1);
+  const [walkers, setWalkers] = useState<Walker[]>([]);
+  const walkerSeq = useRef(0);
+  const [reveal, setReveal] = useState<{ cells: [number, number][]; as: string } | null>(null);
+  const [multBump, setMultBump] = useState(0);
+  const [buyOpen, setBuyOpen] = useState(false);
+  const buyCost = cfg.buyCost ?? 0;
+  const buyPrice = Math.round(amount * buyCost * 100) / 100;
   const stickyCount = useRef(0);
   const fav = usePrefs((s) => s.favs.includes(`slot:${cfg.id}`));
   const [turbo, setTurbo] = useState(() => localStorage.getItem('zg_turbo') === '1');
@@ -132,7 +150,7 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
 
   const winMessage = (w: Win, scale: number, bet: number) => (
     <span className="flex items-center gap-2">
-      {w.line !== undefined ? `Line ${w.line + 1}` : w.scatter ? 'Scatter' : w.ways ? `${w.ways} ways` : 'Cluster'} ·
+      {w.line !== undefined ? `Line ${w.line + 1}${w.rtl ? ' ←' : cfg.bothWays ? ' →' : ''}` : w.scatter ? 'Scatter' : w.ways ? `${w.ways} ways` : 'Cluster'} ·
       <span className="inline-flex h-5 w-5 items-center justify-center"><Minted text={clean(byId[w.sym]?.e) || byId[w.sym]?.t || '?'} color={symbolColor(cfg, byId[w.sym])} size={16} font={byId[w.sym]?.t ? 'serif' : 'glyph'} /></span>
       × {w.count}{w.mult ? ` · wild ×${w.mult}` : ''} · pays <span className="text-acid">{fmt(w.win * scale * bet)}</span>
     </span>
@@ -159,17 +177,43 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
       sfx.whoosh();
       setExpanded([]);
       setWildBadges([]);
+      // walking wilds step one reel to the left while the reels spin; the ones on the first reel walk off
+      if (inFs && cfg.walkingWilds) setWalkers((ws) => ws.map((w) => ({ ...w, r: w.r - 1 })).filter((w) => w.r >= 0));
       setGrid(step.pre ?? step.grid);
       setSpinId((s) => s + 1);
       const dur = 0.62 * speed + (cfg.reels - 1) * 0.16 * speed + 0.2;
       await sleep(dur * 1000);
+      let landed = step.pre ?? step.grid;
+      if (step.pre && step.mysteryAs) {
+        const as = step.mysteryAs;
+        const cells: [number, number][] = [];
+        step.pre.forEach((col, r) => col.forEach((id, c) => byId[id]?.mystery && cells.push([r, c])));
+        setReveal({ cells, as });
+        sfx.gem();
+        useScene.getState().flash(t.glow);
+        setMsg(<span>{cells.length} mystery {cells.length > 1 ? 'boxes reveal' : 'box reveals'} · <span style={{ color: t.accent }}>{byId[as]?.wild ? 'WILD' : clean(byId[as]?.e) || byId[as]?.t}</span></span>);
+        await sleep(820 * speed);
+        landed = step.pre.map((col) => col.map((id) => (byId[id]?.mystery ? as : id)));
+        setGrid(landed);
+        setReveal(null);
+        await sleep(240 * speed);
+      }
+      if (inFs && step.walking) {
+        const onGrid = step.walking;
+        setWalkers((ws) => {
+          const have = new Set(ws.map((w) => `${w.r}:${w.c}`));
+          const add = onGrid.filter(([r, c]) => !have.has(`${r}:${c}`)).map(([r, c]) => ({ id: walkerSeq.current++, r, c }));
+          if (add.length) sfx.gem();
+          return [...ws, ...add];
+        });
+      }
       if (inFs && step.sticky) {
         if (step.sticky.length > stickyCount.current) sfx.gem();
         stickyCount.current = step.sticky.length;
         setSticky(step.sticky);
       }
       if (step.pre && step.expanded?.length) {
-        const pre = step.pre;
+        const pre = landed;
         setExpanded(step.expanded.map((reel) => ({ reel, row: Math.max(0, pre[reel].findIndex((id) => byId[id]?.wild)) })));
         sfx.bigWin();
         useScene.getState().flash(t.glow);
@@ -244,11 +288,12 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
     return paid;
   };
 
-  const spinOnce = async (): Promise<boolean> => {
+  const spinOnce = async (buy = false): Promise<boolean> => {
     if (!requireLogin()) return false;
-    if ((user?.balance ?? 0) < amount) {
+    const cost = buy ? buyPrice : amount;
+    if ((user?.balance ?? 0) < cost) {
       sfx.lose();
-      setMsg(<span className="text-ember">Not enough coins for this stake</span>);
+      setMsg(<span className="text-ember">Not enough coins for {buy ? 'the feature' : 'this stake'}</span>);
       return false;
     }
     setBusy(true);
@@ -258,11 +303,18 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
     setMsg(<span>Good luck<motion.span animate={{ opacity: [0, 1, 0] }} transition={{ repeat: Infinity, duration: 1 }}>…</motion.span></span>);
     sfx.bet();
     try {
-      setBalance(useStore.getState().user!.balance - amount);
-      const r = await api<SpinResult>(`/slots/${cfg.id}/spin`, { body: { amount } });
+      setBalance(useStore.getState().user!.balance - cost);
+      const r = await api<SpinResult>(`/slots/${cfg.id}/${buy ? 'buy' : 'spin'}`, { body: { amount } });
+      const bet = r.bet ?? amount;
       lastScale.current = r.scale;
-      lastBet.current = r.amount;
-      let won = await playSpin(r.base, r.amount, r.scale, false);
+      lastBet.current = bet;
+      if (buy) {
+        setBanner({ title: 'Feature bought', sub: `${fmt(r.amount)} coins · ${cfg.fs?.trigger} scatters guaranteed` });
+        sfx.bigWin();
+        await sleep(1100);
+        setBanner(null);
+      }
+      let won = await playSpin(r.base, bet, r.scale, false);
       if (!cluster) setShownWin(won);
       let finalWins = r.base.steps[r.base.steps.length - 1]?.wins.length ? r.base.steps.flatMap((s) => s.wins) : [];
       if (r.freeSpins?.length) {
@@ -276,16 +328,26 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
         setBanner(null);
         let left = r.freeSpins.length;
         let fsWin = 0;
-        setFs({ left, total: r.freeSpinsAwarded, win: 0, mult: cfg.fs?.mult });
+        setFs({ left, total: r.freeSpinsAwarded, win: 0, mult: cfg.fsMultiplier ? 1 : cfg.fs?.mult });
         for (const s of r.freeSpins) {
           left -= 1;
-          setFs((f) => f && { ...f, left });
-          setMsg(<span>Free spin {r.freeSpinsAwarded - left} of {r.freeSpinsAwarded}{cfg.fs?.mult ? ` · ×${cfg.fs.mult}` : ''}</span>);
-          const w = await playSpin(s, r.amount, r.scale, true);
+          const m = s.mult ?? cfg.fs?.mult;
+          setFs((f) => f && { ...f, left, mult: m });
+          setMsg(<span>Free spin {r.freeSpinsAwarded - left} of {r.freeSpinsAwarded}{m && m > 1 ? ` · ×${m}` : ''}</span>);
+          const w = await playSpin(s, bet, r.scale, true);
           fsWin += w;
           won += w;
           if (!cluster) setShownWin((x) => x + w);
           setFs((f) => f && { ...f, win: fsWin });
+          if (cfg.fsMultiplier && s.multNext && s.multNext > (s.mult ?? 1)) {
+            const next = s.multNext;
+            setFs((f) => f && { ...f, mult: next });
+            setMultBump((b) => b + 1);
+            sfx.gem();
+            useScene.getState().flash(t.accent);
+            setMsg(<span>Multiplier rises to <span style={{ color: t.accent }}>×{next}</span></span>);
+            await sleep(650 * speed);
+          }
           if (s.retrigger) {
             setBanner({ title: `+${s.retrigger} spins`, sub: 'Retriggered' });
             sfx.bigWin();
@@ -300,13 +362,15 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
         setBanner(null);
         setFs(null);
         setSticky([]);
+        setWalkers([]);
         stickyCount.current = 0;
         setCascade(1);
       }
       setShownWin(r.payout);
       setBalance(r.balance);
       if (!cluster) setWins(finalWins);
-      if (r.multiplier >= 10) showBigWin(r.payout, r.multiplier, cfg.name);
+      const x = r.payout / bet;
+      if (buy ? r.payout >= r.amount * 2 : r.multiplier >= 10) showBigWin(r.payout, Math.round(x * 100) / 100, cfg.name);
       if (!finalWins.length || cluster) setMsg(r.payout > 0 ? <span>Paid <span className="text-acid">{fmt(r.payout)}</span></span> : <span className="text-paper/40">No win · Space to spin again</span>);
       return true;
     } catch {
@@ -419,14 +483,40 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
               </motion.div>
             )}
           </AnimatePresence>
-          <AnimatePresence>
-            {fs && (
-              <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} className="rounded-[3px] px-4 py-2 text-ink-0" style={{ background: t.accent }}>
-                <div className="label opacity-60">Free spins</div>
-                <div className="display text-4xl">{fs.total - fs.left}/{fs.total}</div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <div className="flex items-stretch gap-2">
+            <AnimatePresence>
+              {fs && cfg.fsMultiplier && (
+                <motion.div
+                  initial={{ y: 20, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="rounded-[3px] border px-4 py-2"
+                  style={{ borderColor: t.accent, boxShadow: `0 0 30px ${t.glow}66` }}
+                >
+                  <div className="label text-paper/50">Multiplier{cfg.fsMultMax ? ` · max ×${cfg.fsMultMax}` : ''}</div>
+                  {/* only the number pops when it climbs, so the badge never shifts the layout */}
+                  <motion.div
+                    key={multBump}
+                    initial={{ scale: multBump ? 1.7 : 1, rotate: multBump ? -8 : 0 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 14 }}
+                    className="display origin-left text-4xl"
+                    style={{ color: t.accent }}
+                  >
+                    ×{fs.mult ?? 1}
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <AnimatePresence>
+              {fs && (
+                <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} className="rounded-[3px] px-4 py-2 text-ink-0" style={{ background: t.accent }}>
+                  <div className="label opacity-60">Free spins</div>
+                  <div className="display text-4xl">{fs.total - fs.left}/{fs.total}</div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
 
         <div ref={wrapRef} className="relative mx-auto w-full max-w-[860px] px-2 pb-4 md:px-4">
@@ -520,6 +610,53 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
                   ))}
                 </AnimatePresence>
               )}
+
+              {/* walking wilds: they keep their identity so each one visibly steps one reel to the left */}
+              {!cluster && wildSym && (
+                <AnimatePresence>
+                  {walkers.map((w) => (
+                    <motion.div
+                      key={`wk${w.id}`}
+                      className="pointer-events-none absolute z-[4]"
+                      style={{ top: rowY(w.c) - rowH(w.c) / 2, width: cellH, height: rowH(w.c) }}
+                      initial={{ left: w.r * cellH, scale: 1.35, opacity: 0 }}
+                      animate={{ left: w.r * cellH, scale: 1, opacity: 1 }}
+                      exit={{ left: (w.r - 1) * cellH, opacity: 0 }}
+                      transition={{ left: { duration: 0.55 * speed, ease: [0.65, 0, 0.35, 1] }, default: { type: 'spring', stiffness: 420, damping: 18 } }}
+                    >
+                      <div className="absolute inset-[4%] grid place-items-center overflow-hidden rounded-[4px] p-[6%]" style={{ background: `linear-gradient(180deg, ${shade(t.to, 0.7)}, ${shade(t.to, 0.35)})`, boxShadow: `0 0 0 2px ${t.accent}, 0 0 26px ${t.glow}99` }}>
+                        <SymbolView s={wildSym} size={Math.min(cellH, rowH(w.c))} cfg={cfg} />
+                      </div>
+                      <span className="label absolute left-[8%] top-[8%] flex items-center gap-0.5 rounded-[2px] px-1 text-[9px] font-bold text-ink-0" style={{ background: t.accent }}>
+                        ← Walks
+                      </span>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              )}
+
+              {/* mystery boxes flip over to the symbol they all share */}
+              <AnimatePresence>
+                {reveal?.cells.map(([r, c], i) => (
+                  <motion.div
+                    key={`mx${r}:${c}`}
+                    className="pointer-events-none absolute z-[5]"
+                    style={{ left: r * cellH, top: rowY(c) - rowH(c) / 2, width: cellH, height: rowH(c), perspective: 600 }}
+                    initial={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                  >
+                    <motion.div
+                      className="absolute inset-[4%] grid place-items-center overflow-hidden rounded-[4px] p-[6%]"
+                      style={{ background: `linear-gradient(180deg, ${shade(t.to, 0.75)}, ${shade(t.to, 0.4)})`, boxShadow: `0 0 0 2px ${t.accent}, 0 0 34px ${t.glow}` }}
+                      initial={{ rotateY: 90, scale: 0.9 }}
+                      animate={{ rotateY: 0, scale: [0.9, 1.08, 1] }}
+                      transition={{ duration: 0.5 * speed, delay: i * 0.05 * speed, ease: [0.16, 1, 0.3, 1] }}
+                    >
+                      {byId[reveal.as] && <SymbolView s={byId[reveal.as]} size={Math.min(cellH, rowH(c))} cfg={cfg} />}
+                    </motion.div>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
 
               {/* expanding wilds: the wild grows from where it landed to cover the reel */}
               <AnimatePresence>
@@ -621,6 +758,25 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
               <NumberFlow value={shownWin} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
             </div>
           </div>
+          {buyCost > 0 && (
+            <div className="w-36">
+              <div className="label mb-1.5 text-paper/40">Feature</div>
+              <button
+                disabled={busy || !!autoLeft}
+                onClick={() => {
+                  sfx.click();
+                  if (requireLogin()) setBuyOpen(true);
+                }}
+                className="group relative flex h-14 w-full flex-col items-center justify-center overflow-hidden rounded-[3px] border text-ink-0 transition disabled:opacity-40"
+                style={{ background: `linear-gradient(135deg, ${t.accent}, ${shade(t.glow, 0.85)})`, borderColor: shade(t.accent, 1.2) }}
+                title={`Buy ${cfg.fs?.spins} free spins for ${buyCost}× your bet`}
+              >
+                <span className="absolute inset-y-0 -left-1/2 w-1/3 rotate-12 animate-shine bg-gradient-to-r from-transparent via-white/50 to-transparent" />
+                <span className="label relative font-bold">Buy bonus</span>
+                <span className="num relative text-[13px] font-semibold">{fmt(buyPrice)}</span>
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-center gap-4">
@@ -682,6 +838,40 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
       <Modal open={payOpen} onClose={() => setPayOpen(false)} kicker={`(Paytable) — ${modeLabel(cfg)}`} title={cfg.name} className="max-w-3xl">
         <Paytable cfg={cfg} />
       </Modal>
+      {buyCost > 0 && (
+        <Modal open={buyOpen} onClose={() => setBuyOpen(false)} kicker="(Bonus buy) — skip the wait" title="Buy the feature">
+          <p className="serif text-xl leading-snug text-paper/70">
+            Pay {buyCost}× your bet and the next round lands with {cfg.fs?.trigger} scatters: {cfg.fs?.spins} free spins{cfg.fs?.mult ? ` with every win ×${cfg.fs.mult}` : cfg.fsMultiplier ? ' with the rising multiplier' : ''}, guaranteed.
+          </p>
+          <div className="mt-5 grid grid-cols-3 gap-px overflow-hidden rounded-[3px] bg-paper/10 text-center">
+            {[
+              { l: 'Bet', v: fmt(amount) },
+              { l: 'Cost', v: `${buyCost}×` },
+              { l: 'You pay', v: fmt(buyPrice) },
+            ].map((x) => (
+              <div key={x.l} className="bg-ink-1 p-3">
+                <div className="label text-paper/40">{x.l}</div>
+                <div className="num mt-1 text-lg font-semibold">{x.v}</div>
+              </div>
+            ))}
+          </div>
+          <p className="label mt-4 text-paper/40">Same {cfg.rtp}% return as a normal spin, all of it packed into one round. Wins are paid at your bet of {fmt(amount)}.</p>
+          <div className="mt-5 flex gap-2">
+            <button onClick={() => setBuyOpen(false)} className="label h-12 flex-1 rounded-[3px] border border-paper/15 text-paper/70 transition hover:border-paper/40 hover:text-paper">Cancel</button>
+            <button
+              disabled={(user?.balance ?? 0) < buyPrice}
+              onClick={() => {
+                setBuyOpen(false);
+                spinOnce(true);
+              }}
+              className="label h-12 flex-[2] rounded-[3px] font-bold text-ink-0 transition disabled:opacity-40"
+              style={{ background: t.accent }}
+            >
+              {(user?.balance ?? 0) < buyPrice ? 'Not enough coins' : `Buy for ${fmt(buyPrice)}`}
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -711,15 +901,19 @@ function Paytable({ cfg }: { cfg: SlotConfig }) {
     <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1" data-lenis-prevent>
       <p className="serif text-xl leading-snug text-paper/70">
         Payouts are multiples of your total stake.{' '}
-        {cfg.mode === 'lines' && `${cfg.lines?.length} fixed lines pay left to right.`}
+        {cfg.mode === 'lines' && (cfg.bothWays ? `${cfg.lines?.length} fixed lines pay both ways — left to right and right to left. A full line pays once.` : `${cfg.lines?.length} fixed lines pay left to right.`)}
         {cfg.mode === 'ways' && `${cfg.ways} ways — adjacent reels from the left, any row.`}
         {cfg.mode === 'cluster' && 'Eight or more of a symbol anywhere pays; winners tumble away and chains continue.'}
         {cfg.mode === 'adjacent' && 'Five or more identical symbols touching horizontally or vertically form a cluster; winners tumble away and chains continue.'}
         {cfg.expandWild && ' A wild that lands expands to cover its whole reel.'}
         {cfg.wildMult && ` Wilds carry a random ×${Math.min(...cfg.wildMult)}–×${Math.max(...cfg.wildMult)} multiplier for every win they complete.`}
         {cfg.stickyWilds && ' During free spins every wild that lands stays in place until the feature ends.'}
+        {cfg.walkingWilds && ' During free spins every wild that lands stays and walks one reel to the left on each spin until it leaves the reels.'}
+        {cfg.mysteryWild !== undefined && ` Mystery boxes land, then all of them turn into the same symbol${cfg.mysteryWild > 0 ? ' — now and then the wild' : ''}.`}
+        {cfg.fsMultiplier && ` Free spins start at ×1 and every winning free spin raises the multiplier by one${cfg.fsMultMax ? `, up to ×${cfg.fsMultMax}` : ''}.`}
         {cfg.cascadeMult && ` Each consecutive cascade raises the win multiplier by one (×1, ×2, ×3…)${cfg.cascadeBase ? '' : ' during free spins'}.`}
         {cfg.fs && ` ${cfg.fs.trigger}+ scatters award ${cfg.fs.spins} free spins${cfg.fs.mult ? `, every win ×${cfg.fs.mult}` : ''}.`}
+        {cfg.buyCost && ` Bonus buy: ${cfg.buyCost}× your bet starts the free spins straight away.`}
       </p>
       <div className="grid gap-px bg-paper/10 sm:grid-cols-2">
         {cfg.symbols
@@ -742,6 +936,7 @@ function Paytable({ cfg }: { cfg: SlotConfig }) {
                   ))
                 ) : null}
                 {s.wild && <div className="label mt-1 text-paper/35">Substitutes all but scatter</div>}
+                {s.mystery && <div className="label mt-1 text-paper/35">Every box turns into the same symbol</div>}
               </div>
             </div>
           ))}
@@ -753,6 +948,8 @@ function Paytable({ cfg }: { cfg: SlotConfig }) {
 const isTumble = (cfg: SlotConfig) => cfg.mode === 'cluster' || cfg.mode === 'adjacent';
 
 function fsSub(cfg: SlotConfig) {
+  if (cfg.fsMultiplier) return `Every winning spin raises the multiplier${cfg.fsMultMax ? ` · up to ×${cfg.fsMultMax}` : ''}`;
+  if (cfg.walkingWilds) return `Wilds walk one reel left every spin${cfg.fs?.mult ? ` · every win ×${cfg.fs.mult}` : ''}`;
   if (cfg.fs?.mult) return `Every win ×${cfg.fs.mult}${cfg.expandWild ? ' · wilds expand' : cfg.wildMult ? ' · wild multipliers' : ''}`;
   if (cfg.stickyWilds) return 'Every wild sticks until the end';
   if (cfg.cascadeMult) return 'Cascades multiply every win';

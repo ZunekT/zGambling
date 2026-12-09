@@ -9,7 +9,7 @@ import { ORIGINALS, ORIGINAL_BY_ID, CATEGORY_LABEL, gameLabel, type GameMeta } f
 import { useSlots } from '@/lib/slots';
 import { useStore } from '@/lib/store';
 import { api } from '@/lib/api';
-import { fmt, fmtMult } from '@/lib/utils';
+import { fmt, fmtMult, spell } from '@/lib/utils';
 import { useNow } from '@/lib/live';
 import { Button } from '@/components/ui/Button';
 import { SectionHead } from '@/components/ui/SectionHead';
@@ -41,7 +41,7 @@ function Clock() {
 function Hero() {
   const user = useStore((s) => s.user);
   const slots = useSlots();
-  const slotCount = slots?.length ?? 24;
+  const slotCount = slots?.length ?? 36;
   const openAuth = useStore((s) => s.openAuth);
   const nav = useNavigate();
   return (
@@ -72,7 +72,7 @@ function Hero() {
             </h1>
             <motion.div className="lg:col-span-4 lg:pb-8" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.2, duration: 1, ease: [0.16, 1, 0.3, 1] }}>
               <p className="serif text-[26px] leading-[1.15] text-paper/85 md:text-3xl">
-                Fifty games on one ledger. Zero real money. Every outcome is signed <span className="text-acid">before</span> you place the bet.
+                {spell(ORIGINALS.length + slotCount)} games on one ledger. Zero real money. Every outcome is signed <span className="text-acid">before</span> you place the bet.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <Button size="lg" magnetic data-cursor="ENTER" label={user ? 'Enter the floor →' : 'Claim 1,000 coins →'} onClick={() => (user ? nav('/games') : openAuth('register'))} />
@@ -282,7 +282,7 @@ export default function Home() {
         <SectionHead
           index="03"
           title="Slot machines"
-          aside={`${slots?.length ?? 24} cabinets with real cylindrical reels, connected clusters, expanding and sticky wilds, free spins and stacking multipliers.`}
+          aside={`${slots?.length ?? 36} cabinets with real cylindrical reels, connected clusters, walking and sticky wilds, mystery symbols, bonus buys and climbing multipliers.`}
           meta={<Link to="/slots" className="group flex items-center gap-2 text-paper/70 hover:text-acid">View all <Icon.arrowUpRight size={14} /></Link>}
         />
       </section>

@@ -24,8 +24,8 @@ export function MenuOverlay({ open, onClose }: { open: boolean; onClose: () => v
   const slots = useSlots();
   const items: Item[] = [
     { to: '/', label: 'Lobby', meta: 'Start here', model: 'z', i: '00' },
-    { to: '/games', label: 'All games', meta: `${ORIGINALS.length + (slots?.length ?? 24)} on the floor`, model: 'chips', i: 'G' },
-    { to: '/slots', label: 'Slots', meta: `${slots?.length ?? 24} machines`, model: 'slots', i: 'S' },
+    { to: '/games', label: 'All games', meta: `${ORIGINALS.length + (slots?.length ?? 36)} on the floor`, model: 'chips', i: 'G' },
+    { to: '/slots', label: 'Slots', meta: `${slots?.length ?? 36} machines`, model: 'slots', i: 'S' },
     { to: '/rewards', label: 'Rewards', meta: 'Rakeback, missions, wheel', model: 'crate', i: 'R+' },
     { to: '/vip', label: 'VIP club', meta: '11 ranks, Bronze to Obsidian', model: 'diamonds', i: 'V' },
     { to: '/leaderboard', label: 'Ranking', meta: 'Top balances & daily race', model: 'cards', i: 'R' },

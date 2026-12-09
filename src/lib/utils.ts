@@ -18,6 +18,13 @@ export const timeLeft = (t: number) => {
   if (s < 86400) return `${Math.floor(s / 3600)}h`;
   return `${Math.floor(s / 86400)}d`;
 };
+/** 80 -> "Eighty", 44 -> "Forty-four" (for headings that spell the floor's size out). */
+export function spell(n: number) {
+  const ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+  const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  const w = n < 20 ? ones[n] : n < 100 ? tens[Math.floor(n / 10)] + (n % 10 ? `-${ones[n % 10]}` : '') : String(n);
+  return w.charAt(0).toUpperCase() + w.slice(1);
+}
 export const timeAgo = (t: number) => {
   const s = Math.floor((Date.now() - t) / 1000);
   if (s < 60) return `${s}s`;
