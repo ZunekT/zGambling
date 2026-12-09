@@ -17,6 +17,7 @@ import { Icon, GameIcon } from '@/components/ui/Icons';
 import { StretchText } from '@/components/home/StretchText';
 import { SlotRing } from '@/components/home/SlotRing';
 import { FairDiagram } from '@/components/home/FairDiagram';
+import { ClubSection } from '@/components/home/ClubSection';
 import { LiveTable } from '@/components/LiveTable';
 import { Footer } from '@/components/layout/Footer';
 import { ObjectView } from '@/three/ObjectView';
@@ -288,8 +289,10 @@ export default function Home() {
       </section>
       <div className="mt-6">{slots && slots.length > 0 && <SlotRing slots={slots} />}</div>
 
+      <ClubSection index="04" />
+
       <section id="fair" className="mx-auto mt-32 max-w-[1680px] px-4 md:px-8">
-        <SectionHead index="04" title="Signed. Sealed." aside="The server commits to a hashed seed first. You add yours. Every result is pure arithmetic you can re-run." />
+        <SectionHead index="05" title="Signed. Sealed." aside="The server commits to a hashed seed first. You add yours. Every result is pure arithmetic you can re-run." />
         <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_2.2fr]">
           <div className="serif space-y-4 text-xl leading-snug text-paper/70">
             <p><span className="label mr-2 not-italic text-acid">01</span>Before you play we publish <em>sha256(serverSeed)</em>. We can't change it afterwards without you noticing.</p>
@@ -301,7 +304,7 @@ export default function Home() {
       </section>
 
       <section className="mx-auto mt-32 max-w-[1680px] px-4 md:px-8">
-        <SectionHead index="05" title="The board" aside="Numbers straight off the ledger. They flip as the night goes on." />
+        <SectionHead index="06" title="The board" aside="Numbers straight off the ledger. They flip as the night goes on." />
         <div className="mt-8 grid gap-px bg-paper/10 sm:grid-cols-2 xl:grid-cols-4">
           {[
             { k: 'Players', v: String(stats?.users ?? 0) },
@@ -329,10 +332,10 @@ export default function Home() {
       </section>
 
       <section className="mx-auto mt-32 max-w-[1680px] px-4 md:px-8">
-        <SectionHead index="06" title="Live floor" aside="Every settled bet, as it happens." />
+        <SectionHead index="07" title="Live floor" aside="Every settled bet, as it happens." />
         <div className="mt-8 grid gap-4 xl:grid-cols-[1.6fr_1fr]">
           <LiveTable limit={12} />
-          <div className="panel rounded-[4px]">
+          <div className="panel overflow-hidden rounded-[4px]">
             <div className="label border-b border-paper/10 px-4 py-3 text-paper/70">Biggest hits</div>
             {(board?.wins ?? []).slice(0, 9).map((w, i) => (
               <motion.div key={i} initial={{ opacity: 0, x: 24 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05 }} className="flex items-center gap-3 border-b border-paper/[.05] px-4 py-3">

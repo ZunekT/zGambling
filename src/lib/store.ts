@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { toast } from 'sonner';
+import { useSession } from './session';
 import { api, tokenStore, setUnauthorizedHandler, setBetHandler } from './api';
 import { emit, type AchievementEvt, type MissionEvt, type RankUpEvt } from './events';
 import type { RankInfo } from './vip';
@@ -65,6 +66,7 @@ export const useStore = create<State>((set, get) => ({
   async init() {
     setUnauthorizedHandler(() => get().logout());
     setBetHandler((d) => {
+      if (d.betId) useSession.getState().record(d);
       const u = get().user;
       if (u && d.betId && typeof d.amount === 'number') {
         const next: User = { ...u, totalWagered: u.totalWagered + d.amount, betsCount: u.betsCount + 1 };

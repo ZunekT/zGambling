@@ -48,6 +48,9 @@
 }
 
 html, body, #root { min-height: 100%; }
+/* decorations that drift past the edge (rays, entrance offsets, the 3D layer) must never make a phone pan sideways;
+   clip (unlike hidden) creates no scroll container, so sticky elements keep working */
+html, body { overflow-x: clip; }
 html { background: var(--color-ink-0); }
 body {
   @apply font-sans text-paper antialiased;
@@ -220,3 +223,28 @@ input[type="range"].range::-moz-range-thumb {
 /* split-flap boards use the house mono */
 .zg-flap.split-flap-text, .zg-flap .split-flap-text { font-family: var(--font-mono) !important; font-weight: 600 !important; }
 .zg-blur { filter: url(#zg-vblur); }
+
+/* ------------------------------------------------------------------ felt table stages */
+/* The fibre noise is a background layer (not a pseudo-element) so it never paints over the cards. */
+.felt {
+  --felt-hi: #1d6b4f;
+  --felt: #0f3f2f;
+  --felt-lo: #061a13;
+  background-color: var(--felt);
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.55'/></svg>"),
+    radial-gradient(120% 85% at 50% 38%, var(--felt-hi) 0%, var(--felt) 52%, var(--felt-lo) 100%);
+  background-blend-mode: soft-light, normal;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), inset 0 0 140px rgba(0, 0, 0, 0.7), inset 0 40px 80px -40px rgba(0, 0, 0, 0.8);
+}
+.felt-blue { --felt-hi: #1f4f86; --felt: #12305a; --felt-lo: #070f1f; }
+.felt-red { --felt-hi: #7a1f2b; --felt: #4a1119; --felt-lo: #17060a; }
+/* the printed rail line every table has */
+.felt-rail {
+  position: absolute;
+  inset: 4% 3%;
+  border-radius: 48% / 40%;
+  border: 1px solid rgba(230, 194, 122, 0.22);
+  box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.12), inset 0 0 0 1px rgba(230, 194, 122, 0.08);
+  pointer-events: none;
+}

@@ -13,6 +13,9 @@ import { LevelUpLayer } from '../LevelUp';
 import { RewardsLayer } from '../vip/RewardsLayer';
 import { ProfileModal } from '../vip/ProfileModal';
 import { ChatDrawer } from './ChatDrawer';
+import { MobileNav } from './MobileNav';
+import { Preloader } from './Preloader';
+import { SessionStats } from '../SessionStats';
 import { lenisHolder, stageClock, useScene, type WorldMode } from '@/three/state';
 import { ORIGINALS } from '@/lib/games';
 import { cn } from '@/lib/utils';
@@ -172,7 +175,7 @@ export function AppLayout() {
       )}
       <div className="pointer-events-none fixed inset-0 z-[1] bg-[radial-gradient(ellipse_at_center,transparent_35%,rgba(8,8,10,.75)_100%)]" />
       {/* while the menu is open the page steps back so the menu's 3D preview reads cleanly over the world */}
-      <div className={cn('relative z-[2] min-h-screen pb-10 transition-opacity duration-500', menu && 'pointer-events-none opacity-0')}>
+      <div className={cn('relative z-[2] min-h-screen pb-24 transition-opacity duration-500 lg:pb-10', menu && 'pointer-events-none opacity-0')}>
         <AnimatePresence mode="wait">
           <Page key={info.key} title={info.title} index={info.index}>
             <FrozenOutlet />
@@ -183,6 +186,9 @@ export function AppLayout() {
       <MenuOverlay open={menu} onClose={() => setMenu(false)} />
       <ChatDrawer />
       <Ticker />
+      <MobileNav />
+      <SessionStats />
+      <Preloader ready={fonts} />
       <AuthModal />
       <BigWinOverlay />
       <LevelUpLayer />
@@ -195,7 +201,7 @@ export function AppLayout() {
       )}
       <Cursor />
       <div className="grain pointer-events-none fixed inset-0 z-[250]" />
-      <Toaster position="bottom-right" offset={48} toastOptions={{ unstyled: false, className: 'zg-toast' }} />
+      <Toaster position="bottom-right" offset={48} mobileOffset={{ bottom: 84 }} toastOptions={{ unstyled: false, className: 'zg-toast' }} />
     </ReactLenis>
   );
 }

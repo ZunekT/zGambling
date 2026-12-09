@@ -10,6 +10,8 @@ import { sfx } from '@/lib/sound';
 import { fx } from '@/three/fxBus';
 import { useScene } from '@/three/state';
 import { showBigWin } from '@/components/BigWin';
+import { Segmented } from '@/components/ui/Segmented';
+import { AutoPanel, useAutoBet } from '@/components/games/AutoBet';
 
 const W = 1000, H = 560, PADL = 70, PADB = 50;
 
@@ -25,25 +27,28 @@ export default function Limbo() {
   const area = useRef<SVGPathElement>(null);
   const head = useRef<SVGGElement>(null);
   const [ymax, setYmax] = useState(4);
+  const [ui, setUi] = useState<'manual' | 'auto'>('manual');
   const setBalance = useStore((s) => s.setBalance);
   const chance = 99 / target;
 
   const yOf = (v: number, max: number) => H - PADB - (Math.log(v) / Math.log(max)) * (H - PADB - 40);
   const xOf = (p: number) => PADL + p * (W - PADL - 40);
 
-  const play = async () => {
-    if (!requireLogin()) return;
+  /** One launch; resolves to the round's net (null if it could not be placed) so autobet can chain it. */
+  const play = async (stakeMul = 1): Promise<number | null> => {
+    if (!requireLogin()) return null;
     setBusy(true);
     sfx.bet();
     try {
-      const r = await api('/games/limbo', { body: { amount, target } });
+      const stake = Math.round(amount * stakeMul * 100) / 100;
+      const r = await api('/games/limbo', { body: { amount: stake, target } });
       const result: number = r.result;
       const max = Math.max(2, target * 1.35, result * 1.15);
       setYmax(max);
       setState({ result, win: false, id: r.betId, done: false });
       useScene.getState().warp();
       sfx.whoosh();
-      const dur = Math.min(2400, 700 + Math.log10(result + 1) * 900);
+      const dur = Math.min(2400, 700 + Math.log10(result + 1) * 900) * (ui === 'auto' ? 0.45 : 1);
       const t0 = performance.now();
       let lastTick = 0;
       await new Promise<void>((resolve) => {
@@ -82,19 +87,22 @@ export default function Limbo() {
       setBalance(r.balance);
       if (r.win) {
         sfx.win();
-        if (target >= 10) showBigWin(r.payout, target, 'Limbo');
+        if (target >= (ui === 'auto' ? 50 : 10)) showBigWin(r.payout, target, 'Limbo');
         else fx.coins(innerWidth * 0.4, innerHeight * 0.35, 30, 1);
         useScene.getState().flash('#d4ff3a');
       } else {
         sfx.lose();
         useScene.getState().flash('#ff4d2d');
       }
+      return r.payout - r.amount;
     } catch {
-      /* toast shown */
+      return null;
     } finally {
       setBusy(false);
     }
   };
+  const auto = useAutoBet(play);
+  const locked = busy || auto.running;
 
   const commit = (v: string) => {
     const n = Math.min(1000000, Math.max(1.01, Number(v) || 2));
@@ -112,16 +120,17 @@ export default function Limbo() {
       info={<p>Pick a target multiplier and launch. If the curve climbs to your target or beyond, you're paid stake × target. Win chance = 99% ÷ target.</p>}
       controls={
         <>
-          <BetInput value={amount} onChange={setAmount} disabled={busy} />
+          <Segmented value={ui} onChange={setUi} disabled={auto.running} options={[{ value: 'manual', label: 'Manual' }, { value: 'auto', label: 'Auto' }]} />
+          <BetInput value={amount} onChange={setAmount} disabled={locked} />
           <div>
             <Label index="02" right={`${chance.toFixed(4)}%`}>Target</Label>
             <div className="flex h-14 items-center rounded-[3px] border border-paper/12 bg-ink-0/70 px-3 focus-within:border-acid">
-              <input value={text} disabled={busy} onChange={(e) => setText(e.target.value)} onBlur={() => commit(text)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} className="num w-full bg-transparent text-xl font-semibold outline-none" />
+              <input value={text} disabled={locked} onChange={(e) => setText(e.target.value)} onBlur={() => commit(text)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} className="num w-full bg-transparent text-xl font-semibold outline-none" />
               <span className="display text-3xl text-paper/40">×</span>
             </div>
             <div className="mt-1.5 grid grid-cols-5 gap-1.5">
               {[1.5, 2, 5, 10, 100].map((v) => (
-                <button key={v} disabled={busy} onClick={() => commit(String(v))} className={cn('label h-8 rounded-[2px] border transition', target === v ? 'border-paper bg-paper text-ink-0' : 'border-paper/10 text-paper/60 hover:border-paper/30')}>
+                <button key={v} disabled={locked} onClick={() => commit(String(v))} className={cn('label h-8 rounded-[2px] border transition', target === v ? 'border-paper bg-paper text-ink-0' : 'border-paper/10 text-paper/60 hover:border-paper/30')}>
                   {v}×
                 </button>
               ))}
@@ -131,7 +140,7 @@ export default function Limbo() {
             <Stat label="Payout" value={`${target.toFixed(2)}×`} />
             <Stat label="Profit on win" value={`+${fmt(amount * (target - 1))}`} tone="acid" />
           </div>
-          <Button size="xl" className="w-full" onClick={play} loading={busy} label="Launch" data-cursor="LAUNCH" />
+          {ui === 'auto' ? <AutoPanel auto={auto} /> : <Button size="xl" className="w-full" onClick={() => play()} loading={busy} label="Launch" data-cursor="LAUNCH" />}
         </>
       }
     >

@@ -10,6 +10,8 @@ import { cn, fmt } from '@/lib/utils';
 import { sfx } from '@/lib/sound';
 import { fx } from '@/three/fxBus';
 import SplitFlapText from '@/components/reactbits/SplitFlapText/SplitFlapText';
+import { AutoPanel, useAutoBet } from '@/components/games/AutoBet';
+import { sleep } from '@/lib/utils';
 
 export default function Dice() {
   const [amount, setAmount] = useBetAmount('dice', 1);
@@ -18,6 +20,7 @@ export default function Dice() {
   const [busy, setBusy] = useState(false);
   const [roll, setRoll] = useState<null | { roll: number; win: boolean; id: number }>(null);
   const [history, setHistory] = useState<{ roll: number; win: boolean; id: number }[]>([]);
+  const [ui, setUi] = useState<'manual' | 'auto'>('manual');
   const setBalance = useStore((s) => s.setBalance);
 
   const chance = mode === 'over' ? 100 - target : target;
@@ -25,28 +28,34 @@ export default function Dice() {
   const winFrom = mode === 'over' ? target : 0;
   const winTo = mode === 'over' ? 100 : target;
 
-  const play = async () => {
-    if (!requireLogin()) return;
+  /** One roll; resolves to the round's net (null when it could not be placed) so autobet can chain it. */
+  const play = async (stakeMul = 1): Promise<number | null> => {
+    if (!requireLogin()) return null;
     setBusy(true);
     sfx.bet();
     try {
-      const r = await api('/games/dice', { body: { amount, target, mode } });
+      const stake = Math.round(amount * stakeMul * 100) / 100;
+      const r = await api('/games/dice', { body: { amount: stake, target, mode } });
       const entry = { roll: r.roll, win: r.win, id: r.betId };
       setRoll(entry);
-      for (let i = 0; i < 8; i++) setTimeout(sfx.tick, i * 55);
-      setTimeout(() => {
-        setBalance(r.balance);
-        setHistory((h) => [entry, ...h].slice(0, 14));
-        if (r.win) {
-          sfx.win();
-          fx.coins(innerWidth * 0.4, innerHeight * 0.4, Math.min(40, 10 + r.multiplier * 2), 0.9);
-        } else sfx.lose();
-        setBusy(false);
-      }, 650);
+      const fast = ui === 'auto';
+      for (let i = 0; i < (fast ? 4 : 8); i++) setTimeout(sfx.tick, i * 55);
+      await sleep(fast ? 320 : 650);
+      setBalance(r.balance);
+      setHistory((h) => [entry, ...h].slice(0, 14));
+      if (r.win) {
+        sfx.win();
+        if (!fast || r.multiplier >= 5) fx.coins(innerWidth * 0.4, innerHeight * 0.4, Math.min(40, 10 + r.multiplier * 2), 0.9);
+      } else sfx.lose();
+      return r.payout - r.amount;
     } catch {
+      return null;
+    } finally {
       setBusy(false);
     }
   };
+  const auto = useAutoBet(play);
+  const locked = busy || auto.running;
 
   return (
     <GameShell
@@ -54,17 +63,18 @@ export default function Dice() {
       info={<p>A number between 0.00 and 100.00 is rolled. Set a line and choose whether the roll must land over or under it. Payout = 99 ÷ win chance.</p>}
       controls={
         <>
-          <BetInput value={amount} onChange={setAmount} disabled={busy} />
+          <Segmented value={ui} onChange={setUi} disabled={auto.running} options={[{ value: 'manual', label: 'Manual' }, { value: 'auto', label: 'Auto' }]} />
+          <BetInput value={amount} onChange={setAmount} disabled={locked} />
           <div>
             <Label index="02">Direction</Label>
-            <Segmented value={mode} onChange={(m) => { setMode(m); setTarget((t) => 100 - t); }} disabled={busy} options={[{ value: 'under', label: 'Roll under' }, { value: 'over', label: 'Roll over' }]} />
+            <Segmented value={mode} onChange={(m) => { setMode(m); setTarget((t) => 100 - t); }} disabled={locked} options={[{ value: 'under', label: 'Roll under' }, { value: 'over', label: 'Roll over' }]} />
           </div>
           <div>
             <Stat label="Multiplier" value={`${mult.toFixed(2)}×`} />
             <Stat label="Win chance" value={`${chance.toFixed(2)}%`} />
             <Stat label="Profit on win" value={`+${fmt(amount * (mult - 1))}`} tone="acid" />
           </div>
-          <Button size="xl" className="w-full" onClick={play} loading={busy} label="Roll" data-cursor="ROLL" />
+          {ui === 'auto' ? <AutoPanel auto={auto} /> : <Button size="xl" className="w-full" onClick={() => play()} loading={busy} label="Roll" data-cursor="ROLL" />}
         </>
       }
     >
@@ -110,7 +120,7 @@ export default function Dice() {
               min={2}
               max={98}
               value={target}
-              disabled={busy}
+              disabled={locked}
               onChange={(e) => { setTarget(Number(e.target.value)); sfx.tick(); }}
               className="range absolute inset-x-0 top-1/2 -translate-y-1/2"
               data-cursor="DRAG"

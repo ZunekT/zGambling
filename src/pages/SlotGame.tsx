@@ -740,7 +740,7 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
 
       {/* control deck */}
       <div className="mt-3 grid gap-3 rounded-[6px] border border-paper/10 bg-ink-1/90 p-3 md:grid-cols-[1fr_auto_1fr] md:items-center md:p-4">
-        <div className="flex items-stretch gap-3">
+        <div className="flex flex-wrap items-stretch gap-3">
           <div className="flex-1">
             <div className="label mb-1.5 text-paper/40">Stake</div>
             <div className="flex h-14 items-stretch rounded-[3px] border border-paper/12 bg-ink-0/70">
@@ -752,14 +752,14 @@ function Machine({ cfg, index }: { cfg: SlotConfig; index: number }) {
               <button disabled={busy || !!autoLeft} onClick={() => { sfx.click(); setLevel((l) => Math.min(LEVELS.length - 1, l + 1)); }} className="w-12 text-xl text-paper/50 hover:bg-paper/5 hover:text-paper disabled:opacity-30">+</button>
             </div>
           </div>
-          <div className="w-32">
+          <div className="w-28 sm:w-32">
             <div className="label mb-1.5 text-paper/40">Win</div>
             <div className={cn('num flex h-14 items-center justify-end rounded-[3px] border px-3 text-xl font-semibold transition-colors', shownWin > 0 ? 'border-acid/60 text-acid' : 'border-paper/10 text-paper/30')}>
               <NumberFlow value={shownWin} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
             </div>
           </div>
           {buyCost > 0 && (
-            <div className="w-36">
+            <div className="w-full sm:w-36">
               <div className="label mb-1.5 text-paper/40">Feature</div>
               <button
                 disabled={busy || !!autoLeft}

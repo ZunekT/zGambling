@@ -113,7 +113,10 @@ export default function Vip() {
             </div>
           </div>
           <div className="relative mx-auto aspect-square w-full max-w-[460px] lg:col-span-5">
-            <Rays color={color} />
+            {/* clipped to a disc so the spinning square never pokes past the column */}
+            <div className="absolute inset-0 overflow-hidden rounded-full">
+              <Rays color={color} />
+            </div>
             <div className="absolute inset-[14%] rounded-full" style={{ background: `radial-gradient(circle, ${color}33, transparent 65%)` }} />
             <motion.div className="absolute inset-0 grid place-items-center" initial={{ scale: 0.6, opacity: 0, rotate: -12 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 120, damping: 14, delay: 0.3 }}>
               <motion.div animate={{ y: [0, -10, 0] }} transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}>

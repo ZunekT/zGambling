@@ -12,8 +12,15 @@ import { usePrefs } from '@/lib/prefs';
 import { sfx } from '@/lib/sound';
 import { cn } from '@/lib/utils';
 
+/** Table games get a felt stage; the colour follows the usual house dress for each table. */
+const FELT: Record<string, 'green' | 'blue' | 'red'> = {
+  blackjack: 'green', war: 'green', reddog: 'green', andarbahar: 'green', deuces: 'green', roulette: 'green', craps: 'green',
+  baccarat: 'blue', sicbo: 'blue', dicepoker: 'blue', luckyseven: 'blue',
+  dragontiger: 'red', moneywheel: 'red',
+};
+
 export function GameShell({
-  id, controls, children, info, stageClass, transparent,
+  id, controls, children, info, stageClass, transparent, felt,
 }: {
   id: string;
   controls: React.ReactNode;
@@ -21,6 +28,8 @@ export function GameShell({
   info?: React.ReactNode;
   stageClass?: string;
   transparent?: boolean;
+  /** override the felt stage (false = plain) */
+  felt?: 'green' | 'blue' | 'red' | false;
 }) {
   const g = ORIGINALS.find((x) => x.id === id)!;
   const [fairOpen, setFairOpen] = useState(false);
@@ -32,6 +41,7 @@ export function GameShell({
   const fav = usePrefs((s) => s.favs.includes(id));
   const toggleFav = usePrefs((s) => s.toggleFav);
   useEffect(() => usePrefs.getState().trackPlay(id), [id]);
+  const cloth = transparent ? false : felt ?? FELT[id] ?? false;
   const rtp = g.rtp ?? '99.00%';
   const edge = (100 - parseFloat(rtp)).toFixed(2);
   return (
@@ -80,9 +90,9 @@ export function GameShell({
           initial={{ opacity: 0, clipPath: 'inset(0 0 100% 0)' }}
           animate={{ opacity: 1, clipPath: 'inset(0 0 0% 0)' }}
           transition={{ duration: 0.9, ease: [0.76, 0, 0.24, 1], delay: 0.15 }}
-          className={cn('ticks relative min-h-[520px] overflow-hidden rounded-[4px] border border-paper/12', !transparent && 'bg-ink-1/85', stageClass)}
+          className={cn('ticks relative min-h-[520px] overflow-hidden rounded-[4px] border border-paper/12', cloth ? `felt felt-${cloth}` : !transparent && 'bg-ink-1/85', stageClass)}
         >
-          {!transparent && <div className="dotgrid pointer-events-none absolute inset-0 opacity-60" />}
+          {cloth ? g.cat === 'cards' && <div className="felt-rail" /> : !transparent && <div className="dotgrid pointer-events-none absolute inset-0 opacity-60" />}
           {children}
         </motion.div>
         <motion.aside

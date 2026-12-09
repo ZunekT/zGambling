@@ -113,17 +113,6 @@ function JackpotPill() {
   );
 }
 
-/** Below the desktop nav the rewards hub needs its own way in. */
-function RewardsButton() {
-  const n = useClaimable();
-  return (
-    <Link to="/rewards" className={cn('relative grid h-9 w-9 place-items-center rounded-[3px] border transition lg:hidden', n ? 'border-gold/60 text-gold' : 'border-paper/10 text-paper/60 hover:text-paper')} aria-label="Rewards">
-      <Icon.gift size={16} />
-      {n > 0 && <span className="num absolute -right-1.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[9px] font-bold text-ink-0">{n}</span>}
-    </Link>
-  );
-}
-
 function UserMenu() {
   const user = useStore((s) => s.user)!;
   const logout = useStore((s) => s.logout);
@@ -250,7 +239,9 @@ export function TopBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boo
             {online} online
           </div>
           <JackpotPill />
-          <ChatToggle />
+          <div className="hidden lg:block">
+            <ChatToggle />
+          </div>
           {user ? (
             <>
               <RankBadge />
@@ -258,7 +249,6 @@ export function TopBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boo
                 <span className="label hidden text-paper/35 2xl:block">Bal</span>
                 <Coins value={user.balance} className="text-[13px] font-semibold text-paper" />
               </div>
-              <RewardsButton />
               <NotificationsBell />
               <UserMenu />
             </>
