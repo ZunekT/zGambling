@@ -38,7 +38,12 @@ docker compose up -d --build          # → http://IP-serwera:6174
   `COMPOSE_PROFILES=https`, `DOMAIN=casino.example.com` i `APP_PORT=127.0.0.1:6174`, potem `docker compose up -d --build`.
 - Budowanie obrazu potrzebuje ok. 1 GB RAM — na VPS z 1 GB dodaj swap.
 - Jeśli na serwerze działa już nginx: `APP_PORT=127.0.0.1:6174 docker compose up -d --build` i konfiguracja z `deploy/nginx.conf` (+ `certbot --nginx`).
-- Backup bazy: `docker compose cp app:/data ./backup-data`.
+- Port wystawiony bezpośrednio (bez Caddy/nginx przed aplikacją): ustaw `TRUST_PROXY=0`, inaczej limit logowań da się obejść podrabianym nagłówkiem `X-Forwarded-For`.
+- Docker otwiera opublikowane porty z pominięciem `ufw`, więc żeby port aplikacji był dostępny tylko przez proxy, użyj `APP_PORT=127.0.0.1:6174` (samo `ufw deny` nie wystarczy).
+- Backup bazy (najpewniejszy przy zatrzymanej aplikacji, kilka sekund przerwy):
+  `docker compose stop app && docker compose cp app:/data ./backup-$(date +%F) && docker compose start app`
+- Przywrócenie kopii (pliki muszą należeć do użytkownika `node`, stąd `chown`):
+  `docker compose stop app && docker compose run --rm --no-deps --user root -v "$PWD/backup-2026-01-31:/backup" app sh -c 'cp -a /backup/. /data/ && chown -R node:node /data' && docker compose start app`
 
 Zmienne środowiskowe (opcjonalne): `PORT` (3001), `DATA_DIR` (./data — plik SQLite), `JWT_SECRET` (domyślnie generowany i zapisywany w bazie).
 
