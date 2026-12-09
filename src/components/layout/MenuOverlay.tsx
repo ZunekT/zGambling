@@ -7,6 +7,7 @@ import { useStore } from '@/lib/store';
 import { sfx } from '@/lib/sound';
 import { cn } from '@/lib/utils';
 import type { ModelKind } from '@/three/registry';
+import { Icon } from '../ui/Icons';
 
 const ObjectView = lazy(() => import('@/three/ObjectView').then((m) => ({ default: m.ObjectView })));
 
@@ -18,12 +19,16 @@ const CATS: Category[] = ['cards', 'table', 'risk', 'instant'];
 
 export function MenuOverlay({ open, onClose }: { open: boolean; onClose: () => void }) {
   const user = useStore((s) => s.user);
+  const muted = useStore((s) => s.muted);
+  const toggleMute = useStore((s) => s.toggleMute);
   const slots = useSlots();
   const items: Item[] = [
     { to: '/', label: 'Lobby', meta: 'Start here', model: 'z', i: '00' },
     { to: '/games', label: 'All games', meta: `${ORIGINALS.length + (slots?.length ?? 24)} on the floor`, model: 'chips', i: 'G' },
     { to: '/slots', label: 'Slots', meta: `${slots?.length ?? 24} machines`, model: 'slots', i: 'S' },
-    { to: '/leaderboard', label: 'Ranking', meta: 'Top balances', model: 'cards', i: 'R' },
+    { to: '/rewards', label: 'Rewards', meta: 'Rakeback, missions, wheel', model: 'crate', i: 'R+' },
+    { to: '/vip', label: 'VIP club', meta: '11 ranks, Bronze to Obsidian', model: 'diamonds', i: 'V' },
+    { to: '/leaderboard', label: 'Ranking', meta: 'Top balances & daily race', model: 'cards', i: 'R' },
     ...(user ? [{ to: '/profile', label: 'Profile', meta: 'Level, seeds & stats', model: 'coinflip' as ModelKind, i: 'P' }] : []),
     ...(user?.role === 'admin' ? [{ to: '/admin', label: 'Admin', meta: 'Control room', model: 'chips' as ModelKind, i: 'A' }] : []),
   ];
@@ -104,7 +109,10 @@ export function MenuOverlay({ open, onClose }: { open: boolean; onClose: () => v
               </div>
             </motion.div>
 
-            <div className="label flex flex-wrap gap-x-6 gap-y-2 border-t border-paper/10 px-5 py-4 text-paper/35 md:px-8">
+            <div className="label flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-paper/10 px-5 py-4 text-paper/35 md:px-8">
+              <button onClick={toggleMute} className="flex items-center gap-1.5 text-paper/60 transition hover:text-acid">
+                {muted ? <Icon.mute size={13} /> : <Icon.sound size={13} />} Sound {muted ? 'off' : 'on'}
+              </button>
               <span>Play money only</span>
               <span>Provably fair · HMAC-SHA256</span>
               <span className="flex items-center gap-1.5"><span className="h-1 w-1 rounded-full bg-acid" /> new this season</span>

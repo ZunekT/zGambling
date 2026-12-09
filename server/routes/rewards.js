@@ -51,7 +51,7 @@ rewardRoutes.post('/notifications/read', requireAuth, (req, res) => {
 });
 
 // ---------- social: tips & rain
-rewardRoutes.post('/tips', requireAuth, (req, res) => res.json(tip(req.user, req.body.to, req.body.amount)));
+rewardRoutes.post('/tips', requireAuth, (req, res) => res.json({ ...tip(req.user, req.body.to, req.body.amount), user: me(req.user.id) }));
 rewardRoutes.get('/rain', (_req, res) => res.json(publicRain()));
 rewardRoutes.post('/rain', requireAuth, (req, res) => {
   const r = startRain({ amountCoins: req.body.amount, by: req.user.username, byUserId: req.user.id, seconds: Number(req.body.seconds) || 60 });

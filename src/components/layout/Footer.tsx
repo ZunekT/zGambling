@@ -26,7 +26,7 @@ export function Footer() {
         <div>
           <div className="label mb-3 text-paper/40">Floor</div>
           <ul className="space-y-1.5">
-            {[['/games', 'All games'], ['/slots', 'Slots'], ['/leaderboard', 'Ranking'], ['/profile', 'Level, fairness & seeds']].map(([to, l]) => (
+            {[['/games', 'All games'], ['/slots', 'Slots'], ['/rewards', 'Rewards'], ['/vip', 'VIP club'], ['/leaderboard', 'Ranking & race'], ['/profile', 'Level, fairness & seeds']].map(([to, l]) => (
               <li key={to}><Link to={to} className="group text-sm text-paper/70 hover:text-paper"><RollText text={l} /></Link></li>
             ))}
           </ul>

@@ -13,6 +13,7 @@ import { GameIcon } from '@/components/ui/Icons';
 import { StretchText } from '@/components/home/StretchText';
 import { ObjectView } from '@/three/ObjectView';
 import { TIERS, levelInfo, rewardFor } from '@/lib/levels';
+import { BioEditor, ProfileVip } from '@/components/vip/ProfileExtras';
 
 type Bet = { id: number; game: string; amount: number; multiplier: number; payout: number; created_at: number; nonce: number };
 type Stats = { perGame: { game: string; bets: number; wagered: number; paid: number; best: number }[]; curve: { i: number; profit: number }[] };
@@ -54,6 +55,7 @@ export default function Profile() {
           <h1 className="mt-3 text-[clamp(4rem,11vw,10rem)] leading-none">
             <StretchText text={user.username} delay={0.25} />
           </h1>
+          <BioEditor />
         </div>
         <div className="text-right">
           <div className="label text-paper/40">Balance</div>
@@ -101,6 +103,8 @@ export default function Profile() {
           </div>
         </div>
       </motion.div>
+
+      <ProfileVip />
 
       <div className="mt-3 grid gap-px bg-paper/10 sm:grid-cols-2 xl:grid-cols-4">
         {[

@@ -1,5 +1,8 @@
 import { create } from 'zustand';
+import { toast } from 'sonner';
 import { api, tokenStore, setUnauthorizedHandler, setBetHandler } from './api';
+import { emit, type AchievementEvt, type MissionEvt, type RankUpEvt } from './events';
+import type { RankInfo } from './vip';
 
 export type User = {
   id: number;
@@ -14,6 +17,9 @@ export type User = {
   mutedUntil?: number;
   level?: number;
   tier?: string;
+  rank?: RankInfo;
+  rakeback?: number;
+  bio?: string;
 };
 
 export type LevelUp = { level: number; reward: number };
@@ -28,6 +34,7 @@ export type SiteConfig = {
   announcement: string;
   disabledGames: string[];
   chatEnabled?: boolean;
+  features?: { rakeback: boolean; reloads: boolean; missions: boolean; jackpot: boolean; race: boolean; tips: boolean; rain: boolean; referrals: boolean };
 };
 
 type State = {
@@ -59,8 +66,21 @@ export const useStore = create<State>((set, get) => ({
     setUnauthorizedHandler(() => get().logout());
     setBetHandler((d) => {
       const u = get().user;
-      if (u && d.betId && typeof d.amount === 'number') set({ user: { ...u, totalWagered: u.totalWagered + d.amount, betsCount: u.betsCount + 1 } });
+      if (u && d.betId && typeof d.amount === 'number') {
+        const next: User = { ...u, totalWagered: u.totalWagered + d.amount, betsCount: u.betsCount + 1 };
+        if (typeof d.rewards?.rakeback === 'number') next.rakeback = d.rewards.rakeback;
+        set({ user: next });
+      }
       if (d.levelUp) levelUpListener?.(d.levelUp as LevelUp);
+      const rw = d.rewards;
+      if (rw) {
+        (rw.achievements as AchievementEvt[] | undefined)?.forEach((a) => emit('achievement', a));
+        (rw.missions as MissionEvt[] | undefined)?.forEach((m) => emit('mission', m));
+        if (rw.rankUp) {
+          emit('rankUp', rw.rankUp as RankUpEvt);
+          get().refresh().catch(() => {});
+        }
+      }
     });
     get().loadConfig();
     if (tokenStore.get()) {
@@ -86,9 +106,12 @@ export const useStore = create<State>((set, get) => ({
     set({ user: r.user, authOpen: false });
   },
   async register(username, password) {
-    const r = await api<{ token: string; user: User }>('/auth/register', { body: { username, password } });
+    const ref = localStorage.getItem('zg-ref') || undefined;
+    const r = await api<{ token: string; user: User; referralBonus?: number }>('/auth/register', { body: { username, password, ref } });
     tokenStore.set(r.token);
+    localStorage.removeItem('zg-ref');
     set({ user: r.user, authOpen: false });
+    if (r.referralBonus) toast.success(`Invite bonus: +${r.referralBonus} coins`, { className: 'zg-toast' });
   },
   logout() {
     tokenStore.set(null);

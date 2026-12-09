@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { RANKS, rankIndexFor } from '../vip.js';
 import { db, getSettings, tx } from '../db.js';
 import { requireAuth, HttpError, publicUser } from '../auth.js';
 import { hashSeed, newSeed } from '../fair.js';
@@ -75,15 +76,23 @@ userRoutes.get('/stats/games', (_req, res) => {
 });
 
 userRoutes.get('/leaderboard', (_req, res) => {
-  const rich = db.prepare("SELECT username, balance FROM users WHERE banned = 0 ORDER BY balance DESC LIMIT 10").all();
+  const rk = (cents) => RANKS[rankIndexFor(cents)].key;
+  const rich = db.prepare('SELECT username, balance, total_wagered FROM users WHERE banned = 0 ORDER BY balance DESC LIMIT 10').all();
+  const whales = db.prepare('SELECT username, total_wagered, bets_count FROM users WHERE banned = 0 AND total_wagered > 0 ORDER BY total_wagered DESC LIMIT 10').all();
   const wins = db
-    .prepare('SELECT b.multiplier, b.amount, b.payout, b.game, b.created_at, u.username FROM bets b JOIN users u ON u.id = b.user_id WHERE b.payout > 0 ORDER BY b.payout DESC LIMIT 10')
+    .prepare('SELECT b.multiplier, b.amount, b.payout, b.game, b.created_at, u.username, u.total_wagered AS tw FROM bets b JOIN users u ON u.id = b.user_id WHERE b.payout > 0 ORDER BY b.payout DESC LIMIT 10')
+    .all();
+  const lucky = db
+    .prepare('SELECT b.multiplier, b.amount, b.payout, b.game, b.created_at, u.username, u.total_wagered AS tw FROM bets b JOIN users u ON u.id = b.user_id WHERE b.payout > 0 ORDER BY b.multiplier DESC, b.payout DESC LIMIT 10')
     .all();
   const stats = db.prepare('SELECT COUNT(*) AS bets, COALESCE(SUM(amount),0) AS wagered, COALESCE(MAX(multiplier),0) AS best FROM bets').get();
   const users = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+  const hit = (w) => ({ username: w.username, game: w.game, multiplier: w.multiplier, amount: fromCents(w.amount), payout: fromCents(w.payout), time: w.created_at, rank: rk(w.tw) });
   res.json({
-    rich: rich.map((r) => ({ username: r.username, balance: fromCents(r.balance) })),
-    wins: wins.map((w) => ({ ...w, amount: fromCents(w.amount), payout: fromCents(w.payout) })),
+    rich: rich.map((r) => ({ username: r.username, balance: fromCents(r.balance), rank: rk(r.total_wagered) })),
+    whales: whales.map((r) => ({ username: r.username, wagered: fromCents(r.total_wagered), bets: r.bets_count, rank: rk(r.total_wagered) })),
+    wins: wins.map(hit),
+    lucky: lucky.map(hit),
     stats: { bets: stats.bets, wagered: fromCents(stats.wagered), best: stats.best, users },
   });
 });

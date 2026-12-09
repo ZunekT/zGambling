@@ -164,6 +164,54 @@ export const Icon = {
   logout: ({ size, ...p }: P) => (
     <svg {...base(size, p)}><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11" /></svg>
   ),
+  crown: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5z" /><path d="M5 21h14" /></svg>
+  ),
+  trophy: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M7 4h10v5a5 5 0 0 1-10 0z" /><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5M12 14v3M8 21h8M9 17h6v4H9z" /></svg>
+  ),
+  bell: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 21h4" /></svg>
+  ),
+  target: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.2" /></svg>
+  ),
+  rain: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M7 15a4 4 0 0 1-.6-8A6 6 0 0 1 18 8.5a3.3 3.3 0 0 1-.5 6.5z" /><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3" /></svg>
+  ),
+  percent: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M19 5L5 19" /><circle cx="7" cy="7" r="2.5" /><circle cx="17" cy="17" r="2.5" /></svg>
+  ),
+  users: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.5 3.5 5.2" /></svg>
+  ),
+  lock: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><rect x="4.5" y="10.5" width="15" height="10" /><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 14.5v2.5" /></svg>
+  ),
+  clock: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></svg>
+  ),
+  flame: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M12 21c-4 0-7-2.7-7-6.6C5 9.6 10 7.5 9.5 3c3.3 1.6 5 4.7 4.6 7.6 1-.6 1.8-1.7 2-3 1.9 1.7 2.9 4 2.9 6.6 0 4-3 6.8-7 6.8z" /><path d="M12 21c-1.7 0-3-1.2-3-3 0-2 2-3 2.3-5 1.7 1 3.7 2.8 3.7 5 0 1.8-1.3 3-3 3z" /></svg>
+  ),
+  ticket: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z" /><path d="M14 7v10" strokeDasharray="1.5 1.8" /></svg>
+  ),
+  check: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M4.5 12.5l5 5L20 7" /></svg>
+  ),
+  plus: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M12 4v16M4 12h16" /></svg>
+  ),
+  home: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M3.5 11L12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5h4v5" /></svg>
+  ),
+  chart: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M3 20h18M6 16v-4M10.5 16V8M15 16v-6M19.5 16V5" /></svg>
+  ),
+  palette: ({ size, ...p }: P) => (
+    <svg {...base(size, p)}><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.5-1-2.6 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z" /><circle cx="7.5" cy="11" r="1" /><circle cx="10.5" cy="7" r="1" /><circle cx="15" cy="7.5" r="1" /></svg>
+  ),
   shuffle: ({ size, ...p }: P) => (
     <svg {...base(size, p)}><path d="M3 7h3c5 0 7 10 12 10h3M18 14l3 3-3 3M3 17h3c1.7 0 3-1 4-2.4M14 9.4C15 8 16.3 7 18 7h3M18 4l3 3-3 3" /></svg>
   ),

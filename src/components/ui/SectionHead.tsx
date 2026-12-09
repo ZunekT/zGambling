@@ -10,11 +10,12 @@ export function SectionHead({ index, title, aside, meta, className }: { index: s
         {meta}
       </div>
       <div className="flex flex-wrap items-end justify-between gap-6">
-        <h2 className="display overflow-hidden text-[clamp(3.6rem,10vw,9rem)]">
-          <motion.span className="block" initial={{ y: '105%' }} whileInView={{ y: '0%' }} viewport={{ once: true, margin: '-10%' }} transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}>
+        {/* the heading (not the clipped span inside it) is what gets observed: a span pushed out of an overflow-hidden box never intersects */}
+        <motion.h2 className="display overflow-hidden text-[clamp(3.6rem,10vw,9rem)]" initial="hidden" whileInView="shown" viewport={{ once: true, margin: '-8%' }}>
+          <motion.span className="block" variants={{ hidden: { y: '105%' }, shown: { y: '0%' } }} transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}>
             {title}
           </motion.span>
-        </h2>
+        </motion.h2>
         {aside && (
           <motion.p className="serif max-w-sm pb-3 text-2xl leading-tight text-paper/70" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.8, delay: 0.2 }}>
             {aside}

@@ -32,6 +32,12 @@
   --animate-spin-slow: spin 14s linear infinite;
   @keyframes marquee { from { transform: translateX(0) } to { transform: translateX(-50%) } }
   @keyframes blink { 0% { opacity: 1 } 100% { opacity: 0 } }
+  --animate-shine: shine 3.2s ease-in-out infinite;
+  @keyframes shine { 0% { transform: translateX(-100%) } 45%, 100% { transform: translateX(100%) } }
+  --animate-float: float 4s ease-in-out infinite;
+  @keyframes float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+  --animate-pulse-ring: pulse-ring 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  @keyframes pulse-ring { 0% { transform: scale(0.6); opacity: 0.9 } 100% { transform: scale(2.2); opacity: 0 } }
 }
 
 :root {

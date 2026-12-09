@@ -10,6 +10,8 @@ import { Cursor } from './Cursor';
 import { AuthModal } from './AuthModal';
 import { BigWinOverlay } from '../BigWin';
 import { LevelUpLayer } from '../LevelUp';
+import { RewardsLayer } from '../vip/RewardsLayer';
+import { ProfileModal } from '../vip/ProfileModal';
 import { ChatDrawer } from './ChatDrawer';
 import { lenisHolder, stageClock, useScene, type WorldMode } from '@/three/state';
 import { ORIGINALS } from '@/lib/games';
@@ -30,6 +32,8 @@ export function routeInfo(pathname: string): { key: string; title: string; index
   if (g) return { key: pathname, title: g.name, index: g.index, mode: 'game' };
   if (pathname === '/leaderboard') return { key: pathname, title: 'Ranking', index: 'R', mode: 'lobby' };
   if (pathname === '/profile') return { key: pathname, title: 'Profile', index: 'P', mode: 'quiet' };
+  if (pathname === '/vip') return { key: pathname, title: 'VIP Club', index: 'V', mode: 'lobby' };
+  if (pathname === '/rewards') return { key: pathname, title: 'Rewards', index: 'R+', mode: 'quiet' };
   if (pathname.startsWith('/admin')) return { key: '/admin', title: 'Admin', index: 'A', mode: 'quiet' };
   return { key: pathname, title: 'Lost', index: '404', mode: 'quiet' };
 }
@@ -111,6 +115,25 @@ function LenisBridge({ locked }: { locked: boolean }) {
   return null;
 }
 
+/** Links like /rewards#achievements scroll to their section once the page transition has settled. */
+function HashScroll() {
+  const lenis = useLenis();
+  const { hash, key } = useLocation();
+  useEffect(() => {
+    if (!hash || !lenis) return;
+    let tries = 0;
+    const t = setInterval(() => {
+      const el = document.getElementById(decodeURIComponent(hash.slice(1)));
+      if (el || ++tries > 20) {
+        clearInterval(t);
+        if (el) lenis.scrollTo(el, { offset: -96, duration: 1.2 });
+      }
+    }, 150);
+    return () => clearInterval(t);
+  }, [hash, key, lenis]);
+  return null;
+}
+
 function useFontsReady() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -141,6 +164,7 @@ export function AppLayout() {
   return (
     <ReactLenis root options={{ autoRaf: false, lerp: 0.11, wheelMultiplier: 0.95 }}>
       <LenisBridge locked={menu} />
+      <HashScroll />
       {fonts && (
         <Suspense fallback={null}>
           <Stage />
@@ -162,6 +186,8 @@ export function AppLayout() {
       <AuthModal />
       <BigWinOverlay />
       <LevelUpLayer />
+      <RewardsLayer />
+      <ProfileModal />
       {fonts && (
         <Suspense fallback={null}>
           <FxCanvas />

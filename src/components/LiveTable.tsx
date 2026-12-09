@@ -3,6 +3,7 @@ import { useLive } from '@/lib/live';
 import { gameLabel } from '@/lib/games';
 import { cn, fmt, fmtMult } from '@/lib/utils';
 import { GameIcon } from './ui/Icons';
+import { openProfile } from './vip/ProfileModal';
 
 const time = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour12: false });
 
@@ -41,7 +42,7 @@ export function LiveTable({ limit = 12, className, title = 'Live tape' }: { limi
                   <GameIcon id={b.game} size={14} className="shrink-0 text-paper/45" />
                   <span className="truncate">{gameLabel(b.game)}</span>
                 </span>
-                <span className="truncate text-paper/45 max-sm:hidden">{b.user}</span>
+                <button onClick={() => openProfile(b.user)} className="truncate text-left text-paper/45 transition hover:text-acid max-sm:hidden">{b.user}</button>
                 <span className="num text-right text-paper/50 max-sm:hidden">{fmt(b.amount)}</span>
                 <span className={cn('num text-right', win ? 'text-acid' : 'text-paper/35')}>{fmtMult(b.multiplier)}</span>
                 <span className={cn('num text-right font-semibold', win ? 'text-acid' : 'text-ember/80')}>{win ? '+' : ''}{fmt(b.payout - b.amount)}</span>

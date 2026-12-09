@@ -8,13 +8,14 @@ import { api } from '@/lib/api';
 import { useStore } from '@/lib/store';
 import { ORIGINALS, gameLabel } from '@/lib/games';
 import { useSlots } from '@/lib/slots';
-import { cn, fmt, fmtMult, timeAgo } from '@/lib/utils';
+import { cn, fmt, fmtMult, timeAgo, timeLeft } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Segmented } from '@/components/ui/Segmented';
 import { CoinIcon } from '@/components/ui/Coins';
 import { Icon, GameIcon } from '@/components/ui/Icons';
 import { StretchText } from '@/components/home/StretchText';
 import CountUp from '@/components/reactbits/CountUp/CountUp';
+import { useRanks } from '@/lib/vip';
 
 type AdminUser = {
   id: number; username: string; role: 'user' | 'admin'; balance: number; createdAt: number; lastBonusAt: number;
@@ -35,6 +36,7 @@ export default function Admin() {
     { to: '/admin/bets', label: 'Bets', i: '03' },
     { to: '/admin/transactions', label: 'Ledger', i: '04' },
     { to: '/admin/settings', label: 'House rules', i: '05' },
+    { to: '/admin/promotions', label: 'Promotions', i: '06' },
   ];
   return (
     <div className="mx-auto max-w-[1600px] space-y-6 px-3 pt-6 md:px-8">
@@ -59,6 +61,7 @@ export default function Admin() {
         <Route path="bets" element={<BetsTab />} />
         <Route path="transactions" element={<TxTab />} />
         <Route path="settings" element={<SettingsTab />} />
+        <Route path="promotions" element={<PromotionsTab />} />
       </Routes>
     </div>
   );
@@ -487,7 +490,11 @@ function TxTab() {
 }
 
 // ------------------------------------------------------------------ Settings
-type SiteSettings = { startingBalance: number; dailyBonus: number; minBet: number; maxBet: number; announcement: string; disabledGames: string[]; chatEnabled: boolean; levelRewards: boolean };
+type SiteSettings = {
+  startingBalance: number; dailyBonus: number; minBet: number; maxBet: number; announcement: string; disabledGames: string[]; chatEnabled: boolean; levelRewards: boolean;
+  rakebackEnabled: boolean; reloadsEnabled: boolean; missionsEnabled: boolean; jackpotEnabled: boolean; raceEnabled: boolean; tipsEnabled: boolean; rainEnabled: boolean; autoRain: boolean; referralsEnabled: boolean;
+  jackpotSeed: number; jackpotRate: number; jackpotOdds: number; racePrize: number; rainAmount: number; rainEveryMin: number; referralBonus: number;
+};
 
 function SettingsTab() {
   const [s, setS] = useState<SiteSettings | null>(null);
@@ -564,6 +571,20 @@ function SettingsTab() {
         <Toggle label="Level-up rewards" sub="Pay 25 × level coins every time a player levels up." on={s.levelRewards} onChange={(v) => save({ levelRewards: v })} />
       </div>
       <div className={box}>
+        <div className="label text-paper/50">(06) VIP & rewards</div>
+        <Toggle label="Rakeback" sub="A share of the house edge on every bet goes back to the player; the rate grows with VIP rank." on={s.rakebackEnabled} onChange={(v) => save({ rakebackEnabled: v })} />
+        <Toggle label="Reloads & wheel" sub="Weekly and monthly reloads, loss cashback and the daily wheel." on={s.reloadsEnabled} onChange={(v) => save({ reloadsEnabled: v })} />
+        <Toggle label="Daily missions" sub="Three missions a day per player, paid on claim." on={s.missionsEnabled} onChange={(v) => save({ missionsEnabled: v })} />
+        <Toggle label="Referrals" sub="Invite links pay a sign-up bonus and a commission on the friend's wagers." on={s.referralsEnabled} onChange={(v) => save({ referralsEnabled: v })} />
+      </div>
+      <div className={box}>
+        <div className="label text-paper/50">(07) Social & events</div>
+        <Toggle label="Progressive jackpot" sub="A slice of every stake feeds a jackpot any bet can hit." on={s.jackpotEnabled} onChange={(v) => save({ jackpotEnabled: v })} />
+        <Toggle label="Daily race" sub="Top wagerers of the day split the race pool at midnight UTC." on={s.raceEnabled} onChange={(v) => save({ raceEnabled: v })} />
+        <Toggle label="Tips" sub="Players can send coins to each other." on={s.tipsEnabled} onChange={(v) => save({ tipsEnabled: v })} />
+        <Toggle label="Rain" sub="Coin showers in chat, from players or the house." on={s.rainEnabled} onChange={(v) => save({ rainEnabled: v })} />
+      </div>
+      <div className={box}>
         <div className="label flex items-center gap-2 text-paper/50"><Icon.gift size={14} className="text-gold" /> (04) Giveaway to everyone</div>
         <p className="serif text-lg text-paper/60">Adds coins to every non-banned account and drops a live notice for everyone online.</p>
         <div className="grid grid-cols-[1fr_2fr] gap-2">
@@ -571,6 +592,176 @@ function SettingsTab() {
           <input className={input} value={give.reason} onChange={(e) => setGive({ ...give, reason: e.target.value })} placeholder="Reason" />
         </div>
         <Button variant="paper" className="w-full" label="Send giveaway" onClick={async () => { const r = await api('/admin/giveaway', { body: { amount: Number(give.amount), reason: give.reason } }); ok(`Sent to ${r.users} players`); }} />
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Promotions
+type Promo = { code: string; amount: number; maxUses: number; uses: number; minRank: number; expiresAt: number; createdAt: number };
+type Jackpot = { amount: number; enabled: boolean; odds: number; recent: { username: string; game: string; amount: number; time: number }[] };
+
+function PromotionsTab() {
+  const ranks = useRanks();
+  const loadConfig = useStore((st) => st.loadConfig);
+  const [s, setS] = useState<SiteSettings | null>(null);
+  const [promos, setPromos] = useState<Promo[]>([]);
+  const [jp, setJp] = useState<Jackpot | null>(null);
+  const [form, setForm] = useState({ code: '', amount: '100', maxUses: '50', expiresHours: '48', minRank: 0 });
+  const [rain, setRain] = useState({ amount: '500', seconds: 60 });
+  const [jpSet, setJpSet] = useState('');
+  const ok = (m: string) => toast(m, { className: 'zg-toast' });
+  const loadPromos = useCallback(() => api<Promo[]>('/admin/promo').then(setPromos), []);
+  const loadJp = useCallback(() => api<Jackpot>('/admin/jackpot').then(setJp), []);
+  useEffect(() => {
+    api<SiteSettings>('/admin/settings').then(setS);
+    loadPromos();
+    loadJp();
+  }, [loadPromos, loadJp]);
+  if (!s) return null;
+  const save = async (patch: Partial<SiteSettings>, msg = 'Saved') => {
+    const r = await api<SiteSettings>('/admin/settings', { method: 'PUT', body: { ...s, ...patch } });
+    setS(r);
+    loadConfig();
+    ok(msg);
+  };
+  const num = (k: keyof SiteSettings, label: string, hint?: string) => (
+    <label className="block">
+      <span className="label mb-1.5 block text-paper/40">{label}</span>
+      <input className={cn(input, 'num')} inputMode="decimal" value={String(s[k])} onChange={(e) => setS({ ...s, [k]: e.target.value as never })} />
+      {hint && <span className="label mt-1 block text-paper/30">{hint}</span>}
+    </label>
+  );
+  const box = 'panel space-y-4 rounded-[4px] p-5';
+  const rankName = (i: number) => ranks?.[i]?.name ?? (i ? `Rank ${i}` : 'Anyone');
+  return (
+    <div className="grid gap-3 xl:grid-cols-2">
+      <div className={cn(box, 'xl:col-span-2')}>
+        <div className="label flex items-center gap-2 text-paper/50"><Icon.ticket size={14} className="text-ember" /> (01) Promo codes</div>
+        <div className="grid items-end gap-2 md:grid-cols-[1.4fr_1fr_1fr_1fr_1.2fr_auto]">
+          <label className="block">
+            <span className="label mb-1.5 block text-paper/40">Code</span>
+            <input className={cn(input, 'uppercase')} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.replace(/[^\w-]/g, '').slice(0, 32) })} placeholder="Empty = random" />
+          </label>
+          <label className="block">
+            <span className="label mb-1.5 block text-paper/40">Coins each</span>
+            <input className={cn(input, 'num')} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+          </label>
+          <label className="block">
+            <span className="label mb-1.5 block text-paper/40">Max uses</span>
+            <input className={cn(input, 'num')} value={form.maxUses} onChange={(e) => setForm({ ...form, maxUses: e.target.value })} />
+          </label>
+          <label className="block">
+            <span className="label mb-1.5 block text-paper/40">Expires in (h, 0 = never)</span>
+            <input className={cn(input, 'num')} value={form.expiresHours} onChange={(e) => setForm({ ...form, expiresHours: e.target.value })} />
+          </label>
+          <label className="block">
+            <span className="label mb-1.5 block text-paper/40">Who can redeem</span>
+            <select className={input} value={form.minRank} onChange={(e) => setForm({ ...form, minRank: Number(e.target.value) })}>
+              {(ranks ?? [{ index: 0, name: 'Anyone' }]).map((r, i) => <option key={i} value={i}>{i ? `${r.name} and up` : 'Anyone'}</option>)}
+            </select>
+          </label>
+          <Button label="Create code" onClick={async () => {
+            const p = await api<Promo>('/admin/promo', { body: { code: form.code, amount: Number(form.amount), maxUses: Number(form.maxUses), expiresHours: Number(form.expiresHours), minRank: form.minRank } });
+            navigator.clipboard?.writeText(p.code).catch(() => {});
+            ok(`Code ${p.code} created and copied`);
+            setForm({ ...form, code: '' });
+            loadPromos();
+          }} />
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-[13px]">
+            <thead className="label text-left text-paper/35">
+              <tr><th className="py-2 font-medium">Code</th><th className="font-medium">Coins</th><th className="font-medium">Used</th><th className="font-medium">Min rank</th><th className="font-medium">Expires</th><th /></tr>
+            </thead>
+            <tbody>
+              {promos.map((p) => {
+                const expired = p.expiresAt > 0 && p.expiresAt < Date.now();
+                const full = p.uses >= p.maxUses;
+                return (
+                  <tr key={p.code} className={cn('border-t border-paper/[.06]', (expired || full) && 'text-paper/35')}>
+                    <td className="py-2.5"><button onClick={() => { navigator.clipboard?.writeText(p.code).catch(() => {}); ok('Copied'); }} className="num font-semibold hover:text-acid">{p.code}</button></td>
+                    <td className="num">{fmt(p.amount)}</td>
+                    <td className="num">
+                      <span className="mr-2">{p.uses}/{p.maxUses}</span>
+                      <span className="inline-block h-1 w-16 overflow-hidden rounded-full bg-paper/10 align-middle"><span className="block h-full bg-acid" style={{ width: `${Math.min(100, (p.uses / p.maxUses) * 100)}%` }} /></span>
+                    </td>
+                    <td>{rankName(p.minRank)}</td>
+                    <td className="num">{p.expiresAt ? (expired ? 'expired' : `${timeLeft(p.expiresAt)} left`) : 'never'}</td>
+                    <td className="text-right">
+                      <button onClick={async () => { if (!confirm(`Delete ${p.code}?`)) return; await api(`/admin/promo/${encodeURIComponent(p.code)}`, { method: 'DELETE' }); loadPromos(); }} className="label h-7 rounded-[2px] px-2 text-ember transition hover:bg-ember hover:text-ink-0">Delete</button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {!promos.length && <p className="label py-8 text-center text-paper/30">No codes yet.</p>}
+        </div>
+      </div>
+
+      <div className={box}>
+        <div className="label flex items-center gap-2 text-paper/50"><Icon.rain size={14} className="text-[#7fd6ff]" /> (02) Rain</div>
+        <p className="serif text-lg text-paper/60">Drops a coin shower into the chat. Everyone who catches it before the timer runs out gets an equal share.</p>
+        <div className="grid grid-cols-[1fr_auto_auto] gap-2">
+          <input className={cn(input, 'num')} value={rain.amount} onChange={(e) => setRain({ ...rain, amount: e.target.value })} placeholder="Coins" />
+          <select className={input} value={rain.seconds} onChange={(e) => setRain({ ...rain, seconds: Number(e.target.value) })}>
+            {[30, 60, 90, 120, 180].map((x) => <option key={x} value={x}>{x}s</option>)}
+          </select>
+          <Button variant="paper" label="Make it rain" onClick={async () => { await api('/admin/rain', { body: { amount: Number(rain.amount), seconds: rain.seconds } }); ok('Rain is falling'); }} />
+        </div>
+        <Toggle label="Automatic rain" sub="The house rains on its own while two or more players are online." on={s.autoRain} onChange={(v) => save({ autoRain: v })} />
+        <div className="grid grid-cols-2 gap-3">
+          {num('rainAmount', 'Auto rain coins')}
+          {num('rainEveryMin', 'Every (minutes)')}
+        </div>
+        <Button variant="ghost" className="w-full" label="Save rain settings" onClick={() => save({}, 'Rain settings saved')} />
+      </div>
+
+      <div className={box}>
+        <div className="label flex items-center gap-2 text-paper/50"><Icon.crown size={14} className="text-gold" /> (03) Progressive jackpot</div>
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <div className="label text-paper/40">Pot right now</div>
+            <div className="display text-6xl text-gold">{jp ? fmt(jp.amount) : '—'}</div>
+          </div>
+          <div className="flex gap-2">
+            <input className={cn(input, 'num w-32')} value={jpSet} onChange={(e) => setJpSet(e.target.value)} placeholder="Set to" />
+            <Button variant="ghost" label="Set" onClick={async () => { await api('/admin/jackpot', { body: { amount: Number(jpSet) } }); setJpSet(''); loadJp(); ok('Jackpot updated'); }} />
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          {num('jackpotSeed', 'Reseed at', 'after a hit')}
+          {num('jackpotRate', 'Feed rate', `${(Number(s.jackpotRate) * 100).toFixed(2)}% of stakes`)}
+          {num('jackpotOdds', 'Odds 1 in', 'per 1-coin bet')}
+        </div>
+        <Button variant="ghost" className="w-full" label="Save jackpot settings" onClick={() => save({}, 'Jackpot settings saved')} />
+        <div>
+          <div className="label border-b border-paper/10 pb-2 text-paper/40">Recent hits</div>
+          {jp?.recent.map((r, i) => (
+            <div key={i} className="flex items-center gap-3 border-b border-paper/[.06] py-2 text-[13px]">
+              <span className="flex-1 font-medium">{r.username}</span>
+              <span className="label text-paper/40">{r.game}</span>
+              <span className="num font-semibold text-gold">{fmt(r.amount)}</span>
+              <span className="label w-16 text-right text-paper/30">{timeAgo(r.time)}</span>
+            </div>
+          ))}
+          {!jp?.recent.length && <p className="label py-6 text-center text-paper/30">Never hit yet.</p>}
+        </div>
+      </div>
+
+      <div className={box}>
+        <div className="label flex items-center gap-2 text-paper/50"><Icon.flame size={14} className="text-acid" /> (04) Daily race</div>
+        <p className="serif text-lg text-paper/60">The ten biggest wagerers of the UTC day split the pool: 30 / 18 / 12 / 9 / 7 / 6 / 5 / 5 / 4 / 4 %.</p>
+        {num('racePrize', 'Pool (coins)')}
+        <Button variant="ghost" className="w-full" label="Save race pool" onClick={() => save({}, 'Race pool saved')} />
+      </div>
+
+      <div className={box}>
+        <div className="label flex items-center gap-2 text-paper/50"><Icon.users size={14} className="text-ice" /> (05) Referrals</div>
+        <p className="serif text-lg text-paper/60">A friend who signs up with an invite link gets this bonus on top of the starting balance. The inviter earns a commission on the friend's wagers.</p>
+        {num('referralBonus', 'Sign-up bonus (coins)')}
+        <Button variant="ghost" className="w-full" label="Save referral bonus" onClick={() => save({}, 'Referral bonus saved')} />
       </div>
     </div>
   );

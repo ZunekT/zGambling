@@ -4,6 +4,7 @@ import { requireAuth, requireAdmin, HttpError } from './auth.js';
 import { broadcast, setChatSource } from './live.js';
 import { levelFor } from './levels.js';
 import { unlockEvent } from './rewards.js';
+import { RANKS, rankIndexFor } from './vip.js';
 
 const KEEP = 80;
 const recent = db
@@ -14,14 +15,14 @@ const recent = db
 setChatSource(() => recent);
 
 function pub(r) {
-  return { id: r.id, user: r.username, role: r.role, level: r.level, kind: r.kind, text: r.text, time: r.created_at };
+  return { id: r.id, user: r.username, role: r.role, level: r.level, rank: r.rank ?? null, kind: r.kind, text: r.text, time: r.created_at };
 }
 
-const insert = db.prepare('INSERT INTO chat(user_id, username, role, level, kind, text, created_at) VALUES(?,?,?,?,?,?,?)');
-function post(userId, username, role, level, kind, text) {
+const insert = db.prepare('INSERT INTO chat(user_id, username, role, level, kind, text, created_at, rank) VALUES(?,?,?,?,?,?,?,?)');
+function post(userId, username, role, level, kind, text, rank = null) {
   const now = Date.now();
-  const r = insert.run(userId, username, role, level, kind, text, now);
-  const msg = { id: Number(r.lastInsertRowid), user: username, role, level, kind, text, time: now };
+  const r = insert.run(userId, username, role, level, kind, text, now, rank);
+  const msg = { id: Number(r.lastInsertRowid), user: username, role, level, rank, kind, text, time: now };
   recent.push(msg);
   if (recent.length > KEEP) recent.shift();
   broadcast('chat', msg);
@@ -48,7 +49,7 @@ chatRoutes.post('/', requireAuth, (req, res) => {
   const last = lastPost.get(u.id) ?? 0;
   if (Date.now() - last < 2500 && u.role !== 'admin') throw new HttpError(429, 'Slow down a little');
   lastPost.set(u.id, Date.now());
-  const msg = post(u.id, u.username, u.role, levelFor(u.total_wagered), 'msg', text);
+  const msg = post(u.id, u.username, u.role, levelFor(u.total_wagered), 'msg', text, RANKS[rankIndexFor(u.total_wagered)].key);
   unlockEvent(u.id, 'chatter');
   res.json(msg);
 });

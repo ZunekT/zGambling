@@ -137,6 +137,7 @@ function ensureColumn(table, column, ddl) {
   if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
 }
 ensureColumn('users', 'muted_until', 'muted_until INTEGER NOT NULL DEFAULT 0');
+ensureColumn('chat', 'rank', 'rank TEXT'); // VIP rank key at the time of posting
 // VIP / rewards
 ensureColumn('users', 'rakeback', 'rakeback REAL NOT NULL DEFAULT 0'); // cents, fractional accrual
 ensureColumn('users', 'rakeback_claimed', 'rakeback_claimed INTEGER NOT NULL DEFAULT 0');

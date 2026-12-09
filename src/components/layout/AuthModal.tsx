@@ -24,6 +24,8 @@ export function AuthModal() {
   const [u, setU] = useState('');
   const [p, setP] = useState('');
   const [busy, setBusy] = useState(false);
+  const bonus = useStore((s) => s.config?.features?.referrals !== false);
+  const ref = typeof localStorage !== 'undefined' ? localStorage.getItem('zg-ref') : null;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -44,6 +46,12 @@ export function AuthModal() {
       <form onSubmit={submit} className="space-y-5">
         <Field label="Username" autoComplete="username" value={u} onChange={(e) => setU(e.target.value)} placeholder="nightowl_77" />
         <Field label="Password" type="password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} value={p} onChange={(e) => setP(e.target.value)} placeholder="••••••••" />
+        {mode === 'register' && ref && bonus && (
+          <div className="label flex items-center justify-between rounded-[3px] border border-acid/30 bg-acid/[.06] px-3 py-2.5 text-acid">
+            <span>Invite code {ref}</span>
+            <span>bonus on sign-up</span>
+          </div>
+        )}
         <Button type="submit" size="lg" className="w-full" loading={busy} label={mode === 'register' ? 'Create account →' : 'Enter →'} />
       </form>
       <p className="label mt-5 text-center text-paper/30">Play money only · coins have no cash value</p>
