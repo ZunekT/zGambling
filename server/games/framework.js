@@ -7,7 +7,7 @@ export const floor2 = (x) => Math.floor(x * 100 + 1e-9) / 100;
 /**
  * Registers a stateful (multi-request) game:
  *   GET  /:game/active, POST /:game/start, POST /:game/<action>
- * def.start(body, rng) -> state            (amount/nonce are attached automatically)
+ * def.start(body, rng, ctx) -> state       (amount/nonce attached automatically; ctx.debit(cents) adds side stakes)
  * def.view(state, reveal) -> public fields  (reveal=true once the round is over)
  * def.afterStart?(state) -> {done, multiplier} | undefined
  * def.actions[name](state, body, ctx) -> {done, multiplier} | {extra} | undefined
@@ -43,8 +43,16 @@ export function stateful(router, game, def) {
         if (activeGame.get(req.user.id, game)) throw new HttpError(400, 'Finish your current round first');
         debitStake(req.user.id, amount);
         const { rng, fair } = takeRng(req.user.id);
-        const s = def.start(req.body ?? {}, rng);
-        s.amount = amount;
+        // start may place extra stakes up front (e.g. a side bet) through ctx.debit
+        let extra = 0;
+        const startCtx = {
+          debit: (cents) => {
+            debitStake(req.user.id, cents);
+            extra += cents;
+          },
+        };
+        const s = def.start(req.body ?? {}, rng, startCtx);
+        s.amount = amount + extra;
         s.nonce = fair.nonce;
         const r = def.afterStart?.(s);
         if (r?.done) return { ...settle(req.user, s, r.multiplier), fair };
